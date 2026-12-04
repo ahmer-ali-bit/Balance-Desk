@@ -32,12 +32,16 @@ void main() {
   testWidgets('customer screen renders without framework exceptions', (
     WidgetTester tester,
   ) async {
+    // Load one row before mounting the screen so its initial provider load and
+    // page-number query do not contend for the same FFI database connection.
+    await AppDatabase.instance.addCustomer('Widget test customer');
+    final customerProvider = CustomerProvider();
+    await customerProvider.loadCustomers();
+
     await tester.pumpWidget(
       MultiProvider(
         providers: [
-          ChangeNotifierProvider(
-            create: (_) => CustomerProvider()..loadCustomers(),
-          ),
+          ChangeNotifierProvider(create: (_) => customerProvider),
           ChangeNotifierProvider(create: (_) => LinkedDevicesProvider()),
         ],
         child: const MaterialApp(home: Scaffold(body: CustomerListScreen())),
