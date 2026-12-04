@@ -28,3 +28,32 @@ jobs:
 
       - name: Run tests
         run: flutter test
+
+  macos-release-build:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Enable macOS desktop support
+        run: flutter config --enable-macos-desktop
+
+      - name: Resolve dependencies
+        run: flutter pub get
+
+      - name: Build signed macOS release app
+        run: flutter build macos --release
+
+      - name: Verify release signature and Keychain entitlement
+        shell: bash
+        run: |
+          set -euo pipefail
+          APP_PATH="$(find build/macos/Build/Products/Release -maxdepth 1 -type d -name '*.app' -print -quit)"
+          test -n "$APP_PATH"
+          codesign --verify --deep --strict --verbose=2 "$APP_PATH"
+          codesign -d --entitlements :- "$APP_PATH" > "$RUNNER_TEMP/release-entitlements.plist" 2>/dev/null
+          /usr/libexec/PlistBuddy -c 'Print :keychain-access-groups' "$RUNNER_TEMP/release-entitlements.plist" >/dev/null
