@@ -32,11 +32,14 @@ void main() {
   testWidgets('customer screen renders without framework exceptions', (
     WidgetTester tester,
   ) async {
-    // Load one row before mounting the screen so its initial provider load and
-    // page-number query do not contend for the same FFI database connection.
-    await AppDatabase.instance.addCustomer('Widget test customer');
-    final customerProvider = CustomerProvider();
-    await customerProvider.loadCustomers();
+    // Run FFI database setup outside the widget test's fake clock. The screen's
+    // initial database requests also need the real async event loop to finish.
+    late final CustomerProvider customerProvider;
+    await tester.runAsync(() async {
+      await AppDatabase.instance.addCustomer('Widget test customer');
+      customerProvider = CustomerProvider();
+      await customerProvider.loadCustomers();
+    });
 
     await tester.pumpWidget(
       MultiProvider(
@@ -49,6 +52,9 @@ void main() {
     );
 
     await tester.pump();
+    await tester.runAsync(
+      () => AppDatabase.instance.getCustomerEntryTotalsSince(),
+    );
     await tester.pump(const Duration(milliseconds: 600));
 
     expect(tester.takeException(), isNull);
