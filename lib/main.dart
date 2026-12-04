@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import 'app_root.dart';
@@ -51,6 +51,10 @@ class _ThemedMaterialApp extends StatelessWidget {
       theme: BalanceDeskTheme.lightTheme(),
       darkTheme: BalanceDeskTheme.darkTheme(),
       themeMode: themeMode,
+      builder: (BuildContext context, Widget? child) =>
+          MaterialUiCompatibilityBridge(
+            child: child ?? const SizedBox.shrink(),
+          ),
       home: const SplashScreen(
         child: AppPinGateScreen(child: AppShellScreen()),
       ),

@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Reusable avatar showing the first letter of a customer name.
 class CustomerIdentityAvatar extends StatelessWidget {

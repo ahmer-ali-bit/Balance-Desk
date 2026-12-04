@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Reusable small pill chip used in hero sections.
 class HeroMetaChip extends StatelessWidget {
