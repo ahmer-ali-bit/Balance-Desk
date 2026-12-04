@@ -51,10 +51,6 @@ class _ThemedMaterialApp extends StatelessWidget {
       theme: BalanceDeskTheme.lightTheme(),
       darkTheme: BalanceDeskTheme.darkTheme(),
       themeMode: themeMode,
-      builder: (BuildContext context, Widget? child) =>
-          MaterialUiCompatibilityBridge(
-            child: child ?? const SizedBox.shrink(),
-          ),
       home: const SplashScreen(
         child: AppPinGateScreen(child: AppShellScreen()),
       ),
