@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Reusable mobile premium section header (colored label + optional icon).
 class MobileSectionHeader extends StatelessWidget {

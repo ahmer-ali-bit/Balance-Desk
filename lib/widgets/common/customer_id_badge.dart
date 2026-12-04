@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Reusable badge showing a customer ID like "#12".
 class CustomerIdBadge extends StatelessWidget {

@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ledger_pro/theme/balance_desk_theme.dart';
 import 'package:ledger_pro/widgets/app_shell_chrome.dart';

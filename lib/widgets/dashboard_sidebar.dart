@@ -10,7 +10,7 @@
 // the selected customer changes, which keeps rebuilds cheap while still giving
 // immediate feedback.
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'package:provider/provider.dart';
 

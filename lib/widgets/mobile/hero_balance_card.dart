@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Reusable hero balance card (gradient accent card with icon, label, value).
 class HeroBalanceCard extends StatelessWidget {

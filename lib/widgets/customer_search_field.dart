@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Professional search field — white surface, hairline border, emerald focus.
 class CustomerSearchField extends StatelessWidget {
