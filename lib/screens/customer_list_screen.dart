@@ -275,7 +275,9 @@ class _CustomerListScreenState extends State<CustomerListScreen> {
                     context: context,
                     provider: provider,
                     customers: customers,
-                    compactCards: !isDesktop && isCompact,
+                    // A bounded ListView keeps large desktop directories lazy;
+                    // DataTable would measure every customer row on resize.
+                    compactCards: true,
                     embedInParentScroll: !isDesktop && isCompact,
                   );
 
