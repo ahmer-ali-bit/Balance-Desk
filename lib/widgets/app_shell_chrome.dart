@@ -102,21 +102,27 @@ class AppShellBackdrop extends StatelessWidget {
     return Stack(
       fit: StackFit.expand,
       children: <Widget>[
-        DecoratedBox(
-          decoration: BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: baseColors,
+        // Static gradients are cached in their own layers so a repaint of the
+        // foreground content never re-rasterises the full-window backdrop.
+        RepaintBoundary(
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: baseColors,
+              ),
             ),
           ),
         ),
-        DecoratedBox(
-          decoration: BoxDecoration(
-            gradient: RadialGradient(
-              center: const Alignment(1.15, -1.1),
-              radius: 1.15,
-              colors: glowColors,
+        RepaintBoundary(
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: RadialGradient(
+                center: const Alignment(1.15, -1.1),
+                radius: 1.15,
+                colors: glowColors,
+              ),
             ),
           ),
         ),
@@ -143,25 +149,30 @@ class ShellContentSheet extends StatelessWidget {
     final isLight = colorScheme.brightness == Brightness.light;
     final borderRadius = BorderRadius.circular(radius);
 
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: colorScheme.surface,
-        borderRadius: borderRadius,
-        border: Border.all(color: colorScheme.outlineVariant),
-        boxShadow: <BoxShadow>[
-          BoxShadow(
-            color: isLight
-                ? const Color(0xFF182420).withValues(alpha: 0.055)
-                : Colors.black.withValues(alpha: 0.38),
-            blurRadius: 16,
-            offset: const Offset(0, 8),
-          ),
-        ],
+    return RepaintBoundary(
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: colorScheme.surface,
+          borderRadius: borderRadius,
+          border: Border.all(color: colorScheme.outlineVariant),
+          boxShadow: <BoxShadow>[
+            BoxShadow(
+              color: isLight
+                  ? const Color(0xFF182420).withValues(alpha: 0.055)
+                  : Colors.black.withValues(alpha: 0.38),
+              blurRadius: 16,
+              offset: const Offset(0, 8),
+            ),
+          ],
+        ),
+        // The page itself is padded and each scrollable clips its own content.
+        // Avoid an unnecessary full-window antialiased clip layer; it adds costly
+        // compositing and can destabilize text painting on Intel macOS.
+        //
+        // The page gets its own repaint layer so an inner scroll (tables, lists)
+        // repaints only the page — never the sheet's blurred shadow/border above.
+        child: RepaintBoundary(child: child),
       ),
-      // The page itself is padded and each scrollable clips its own content.
-      // Avoid an unnecessary full-window antialiased clip layer; it adds costly
-      // compositing and can destabilize text painting on Intel macOS.
-      child: child,
     );
   }
 }

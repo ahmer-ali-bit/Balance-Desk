@@ -673,7 +673,8 @@ class _CustomerListScreenState extends State<CustomerListScreen> {
       );
     }
 
-    return LayoutBuilder(
+    return RepaintBoundary(
+      child: LayoutBuilder(
       builder: (BuildContext context, BoxConstraints constraints) {
         final isCompactTable = constraints.maxWidth < 720;
         final designWidth = isCompactTable ? 700.0 : 820.0;
@@ -885,6 +886,7 @@ class _CustomerListScreenState extends State<CustomerListScreen> {
           ),
         );
       },
+      ),
     );
   }
 

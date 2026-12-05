@@ -171,14 +171,18 @@ class _AppShellScreenState extends State<AppShellScreen> {
               children: <Widget>[
                 SizedBox(
                   width: ShellMetrics.sidebarWidth,
-                  child: _buildSidebar(closeDrawerOnAction: false),
+                  child: RepaintBoundary(
+                    child: _buildSidebar(closeDrawerOnAction: false),
+                  ),
                 ),
                 const SizedBox(width: 20),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: <Widget>[
-                      _buildDesktopHeader(destination),
+                      RepaintBoundary(
+                        child: _buildDesktopHeader(destination),
+                      ),
                       const SizedBox(height: 12),
                       Expanded(
                         child: ShellContentSheet(child: content),
@@ -248,7 +252,9 @@ class _AppShellScreenState extends State<AppShellScreen> {
           child: SafeArea(
             child: Padding(
               padding: const EdgeInsets.fromLTRB(10, 10, 10, 12),
-              child: _buildSidebar(closeDrawerOnAction: true),
+              child: RepaintBoundary(
+                child: _buildSidebar(closeDrawerOnAction: true),
+              ),
             ),
           ),
         ),
