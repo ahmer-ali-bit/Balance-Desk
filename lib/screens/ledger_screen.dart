@@ -100,6 +100,9 @@ class _LedgerViewState extends State<_LedgerView> {
   bool _didAutoOpenAddEntry = false;
   static const int _entryPageSize = 100;
   int _visibleEntryCount = _entryPageSize;
+  List<Entry>? _cachedBalanceEntries;
+  bool? _cachedBalanceIsStockLedger;
+  List<_LedgerBalanceValue>? _cachedLedgerBalances;
   Timer? _obDebounceTimer;
 
   @override
@@ -3594,80 +3597,92 @@ class _LedgerViewState extends State<_LedgerView> {
     );
   }
 
+  List<_LedgerBalanceValue> _ledgerBalanceValues(LedgerProvider provider) {
+    final entries = provider.entries;
+    final isStockLedger = provider.isStockLedger;
+    if (identical(entries, _cachedBalanceEntries) &&
+        isStockLedger == _cachedBalanceIsStockLedger) {
+      return _cachedLedgerBalances!;
+    }
+
+    // Entries are newest-first. Cache the chronological running totals once
+    // per immutable provider snapshot so routine widget rebuilds (including
+    // fullscreen/window resizes) do not rescan the entire ledger.
+    final balances = List<_LedgerBalanceValue>.filled(
+      entries.length,
+      const _LedgerBalanceValue(),
+    );
+    double? runningBalance;
+    double? runningRemainingBags;
+    for (var index = entries.length - 1; index >= 0; index--) {
+      final entry = entries[index];
+      final buyBags = entry.buyBags;
+      final sellBags = entry.sellBags;
+      final hasValue =
+          entry.debit != 0 ||
+          entry.credit != 0 ||
+          buyBags.trim().isNotEmpty && buyBags.trim() != '0' ||
+          sellBags.trim().isNotEmpty && sellBags.trim() != '0';
+      var currentBalance = 0.0;
+      if (hasValue) {
+        currentBalance = isStockLedger
+            ? (runningBalance ?? 0) + entry.credit - entry.debit
+            : (runningBalance ?? 0) + entry.debit - entry.credit;
+        runningBalance = currentBalance;
+        if (isStockLedger) {
+          runningRemainingBags =
+              (runningRemainingBags ?? 0) +
+              (double.tryParse(buyBags) ?? 0) -
+              (double.tryParse(sellBags) ?? 0);
+        }
+      }
+      balances[index] = _LedgerBalanceValue(
+        hasValue: hasValue,
+        balance: currentBalance,
+        remainingBags: runningRemainingBags ?? 0,
+        isOpeningBalanceEntry: _isOpeningBalanceEntry(provider, entry),
+      );
+    }
+
+    _cachedBalanceEntries = entries;
+    _cachedBalanceIsStockLedger = isStockLedger;
+    _cachedLedgerBalances = balances;
+    return balances;
+  }
+
   Widget _buildCompactLedgerEntries(
     BuildContext context,
     LedgerProvider provider,
   ) {
     // The provider exposes newest-first entries (with a synthetic opening
-    // balance at the end). Walk chronologically to calculate balances, but
-    // only materialize display data for the currently visible newest rows.
+    // balance at the end); cached balances keep each build proportional to the
+    // number of visible cards rather than the entire ledger size.
     final entries = provider.entries;
+    final balances = _ledgerBalanceValues(provider);
     final visibleEntryCount = entries.length < _visibleEntryCount
         ? entries.length
         : _visibleEntryCount;
-    final visibleBalancesChronological = <_EntryBalance>[];
-    double? runningBalance;
-    double? runningRemainingBags;
-
-    for (var index = entries.length - 1; index >= 0; index--) {
-      final entry = entries[index];
-      final debit = entry.debit;
-      final credit = entry.credit;
-      final buyBags = entry.buyBags;
-      final sellBags = entry.sellBags;
-      final hasValue =
-          debit != 0 ||
-          credit != 0 ||
-          buyBags.trim().isNotEmpty && buyBags.trim() != '0' ||
-          sellBags.trim().isNotEmpty && sellBags.trim() != '0';
-      var currentBalance = 0.0;
-
-      if (hasValue) {
-        currentBalance = provider.isStockLedger
-            ? (runningBalance ?? 0) + credit - debit
-            : (runningBalance ?? 0) + debit - credit;
-        runningBalance = currentBalance;
-      }
-
-      if (provider.isStockLedger && hasValue) {
-        runningRemainingBags =
-            (runningRemainingBags ?? 0) +
-            (double.tryParse(buyBags) ?? 0) -
-            (double.tryParse(sellBags) ?? 0);
-      }
-
-      if (index < visibleEntryCount) {
-        visibleBalancesChronological.add(
-          _EntryBalance(
-            isOpeningBalanceEntry: _isOpeningBalanceEntry(provider, entry),
-            balanceLabel: hasValue ? provider.formatBalance(currentBalance) : '',
-            balance: currentBalance,
-            remainingBagsLabel: provider.isStockLedger && hasValue
-                ? provider.formatBags(runningRemainingBags ?? 0)
-                : '',
-          ),
-        );
-      }
-    }
 
     return ListView.builder(
       shrinkWrap: true,
       physics: const NeverScrollableScrollPhysics(),
       itemCount: visibleEntryCount,
       itemBuilder: (context, index) {
-        final balance = visibleBalancesChronological[
-          visibleEntryCount - index - 1
-        ];
+        final value = balances[index];
         return Padding(
           padding: EdgeInsets.only(top: index == 0 ? 0 : 12),
           child: _buildLedgerEntryCard(
             context,
             provider,
             entry: entries[index],
-            balanceLabel: balance.balanceLabel,
-            balance: balance.balance,
-            remainingBagsLabel: balance.remainingBagsLabel,
-            isOpeningBalanceEntry: balance.isOpeningBalanceEntry,
+            balanceLabel: value.hasValue
+                ? provider.formatBalance(value.balance)
+                : '',
+            balance: value.balance,
+            remainingBagsLabel: provider.isStockLedger && value.hasValue
+                ? provider.formatBags(value.remainingBags)
+                : '',
+            isOpeningBalanceEntry: value.isOpeningBalanceEntry,
           ),
         );
       },
@@ -4392,41 +4407,24 @@ class _LedgerViewState extends State<_LedgerView> {
   }) {
     final colorScheme = Theme.of(context).colorScheme;
     final rows = <DataRow>[];
-    double? runningBalance;
-    double? runningRemainingBags;
 
-    final entries = provider.entries.reversed.toList();
-    var entryIndex = 0;
-    for (final entry in entries) {
-      final includeRow = entryIndex >= entries.length - maxRows;
-      entryIndex++;
+    final entries = provider.entries;
+    final balances = _ledgerBalanceValues(provider);
+    final visibleCount = entries.length < maxRows ? entries.length : maxRows;
+    // The provider list is newest-first. Walk just the visible suffix in
+    // chronological display order; the cached balances already include the
+    // preceding history, so hidden older rows need no rebuild-time scan.
+    for (var entryIndex = visibleCount - 1; entryIndex >= 0; entryIndex--) {
+      final entry = entries[entryIndex];
+      final balanceValue = balances[entryIndex];
       final debit = entry.debit;
       final credit = entry.credit;
       final buyBags = entry.buyBags;
       final sellBags = entry.sellBags;
-      final hasValue =
-          debit != 0 ||
-          credit != 0 ||
-          buyBags.trim().isNotEmpty && buyBags.trim() != '0' ||
-          sellBags.trim().isNotEmpty && sellBags.trim() != '0';
-      var currentBalance = 0.0;
-      if (hasValue) {
-        currentBalance = provider.isStockLedger
-            ? (runningBalance ?? 0) + credit - debit
-            : (runningBalance ?? 0) + debit - credit;
-        runningBalance = currentBalance;
-
-        if (provider.isStockLedger) {
-          runningRemainingBags =
-              (runningRemainingBags ?? 0) +
-              (double.tryParse(buyBags) ?? 0) -
-              (double.tryParse(sellBags) ?? 0);
-        }
-      }
-
-      if (!includeRow) continue;
-
-      final isOpeningBalanceEntry = _isOpeningBalanceEntry(provider, entry);
+      final hasValue = balanceValue.hasValue;
+      final currentBalance = balanceValue.balance;
+      final runningRemainingBags = balanceValue.remainingBags;
+      final isOpeningBalanceEntry = balanceValue.isOpeningBalanceEntry;
       final rowStyle = isOpeningBalanceEntry
           ? Theme.of(
               context,
@@ -4437,7 +4435,7 @@ class _LedgerViewState extends State<_LedgerView> {
           : '';
       final remainingBagsLabel =
           provider.isStockLedger && hasValue
-          ? provider.formatBags(runningRemainingBags ?? 0)
+          ? provider.formatBags(runningRemainingBags)
           : '';
       final List<DataCell> cells = <DataCell>[
         DataCell(Text(_formatStoredDate(entry.entryDate), style: rowStyle)),
@@ -4500,7 +4498,7 @@ class _LedgerViewState extends State<_LedgerView> {
             Text(
               remainingBagsLabel,
               style: (rowStyle ?? const TextStyle()).copyWith(
-                color: (runningRemainingBags ?? 0) >= 0
+                color: runningRemainingBags >= 0
                     ? AppColors.credit
                     : AppColors.debit,
               ),
@@ -4605,18 +4603,18 @@ class _EntryDraft {
   final String sellBags;
 }
 
-class _EntryBalance {
-  const _EntryBalance({
-    required this.isOpeningBalanceEntry,
-    required this.balanceLabel,
-    required this.balance,
-    required this.remainingBagsLabel,
+class _LedgerBalanceValue {
+  const _LedgerBalanceValue({
+    this.hasValue = false,
+    this.balance = 0,
+    this.remainingBags = 0,
+    this.isOpeningBalanceEntry = false,
   });
 
-  final bool isOpeningBalanceEntry;
-  final String balanceLabel;
+  final bool hasValue;
   final double balance;
-  final String remainingBagsLabel;
+  final double remainingBags;
+  final bool isOpeningBalanceEntry;
 }
 
 class _CustomerProfileDraft {
