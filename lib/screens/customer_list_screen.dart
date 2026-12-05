@@ -27,7 +27,9 @@ class _CustomerListScreenState extends State<CustomerListScreen> {
   final ScrollController _tableVerticalController = ScrollController();
   final AppDatabase _database = AppDatabase.instance;
   Map<int, String> _pageNoByCustomer = <int, String>{};
-  static const int _customerPageSize = 100;
+  // DataTable lays out every row eagerly, so keep the initial desktop batch
+  // small; users can reveal more rows on demand.
+  static const int _customerPageSize = 40;
   int _visibleCustomerCount = _customerPageSize;
 
   Future<void> _loadPageNos() async {
