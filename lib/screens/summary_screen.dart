@@ -43,9 +43,9 @@ class _SummaryScreenState extends State<SummaryScreen> {
   String _searchQuery = '';
   bool _showSummaryTools = false;
   bool _showSummaryTotals = false;
-  // DataTable performs intrinsic sizing across every row; page rows in small
+  // The desktop summary uses DataTable (eager layout); page rows in smaller
   // batches to keep first paint and fullscreen relayout responsive.
-  static const int _summaryPageSize = 12;
+  static const int _summaryPageSize = 40;
   int _visibleSummaryCount = _summaryPageSize;
   StreamSubscription<void>? _dataSubscription;
   Timer? _reloadDebounce;
@@ -1243,7 +1243,7 @@ class _SummaryScreenState extends State<SummaryScreen> {
         ).textTheme.bodyLarge?.copyWith(fontSize: 14);
 
         return Card(
-          clipBehavior: Clip.hardEdge,
+          clipBehavior: Clip.antiAlias,
           child: Padding(
             padding: const EdgeInsets.fromLTRB(8, 8, 8, 12),
             child: ConstrainedBox(

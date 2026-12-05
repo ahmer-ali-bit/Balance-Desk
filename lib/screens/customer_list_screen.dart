@@ -27,9 +27,9 @@ class _CustomerListScreenState extends State<CustomerListScreen> {
   final ScrollController _tableVerticalController = ScrollController();
   final AppDatabase _database = AppDatabase.instance;
   Map<int, String> _pageNoByCustomer = <int, String>{};
-  // DataTable performs intrinsic sizing across every row; small batches keep
-  // desktop relayouts responsive. Users can reveal more rows on demand.
-  static const int _customerPageSize = 12;
+  // DataTable lays out every row eagerly, so keep the initial desktop batch
+  // small; users can reveal more rows on demand.
+  static const int _customerPageSize = 40;
   int _visibleCustomerCount = _customerPageSize;
 
   Future<void> _loadPageNos() async {
@@ -695,7 +695,7 @@ class _CustomerListScreenState extends State<CustomerListScreen> {
           child: SizedBox(
             width: double.infinity,
             child: Card(
-              clipBehavior: Clip.hardEdge,
+              clipBehavior: Clip.antiAlias,
               child: SizedBox(
                 width: tableWidth,
                 child: Scrollbar(

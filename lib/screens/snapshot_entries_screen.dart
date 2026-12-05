@@ -59,8 +59,7 @@ class _SnapshotEntriesScreenState extends State<SnapshotEntriesScreen> {
   bool _showDailyOpeningBalance = false;
   static const int _snapshotPageSize = 800;
   // Desktop timeline DataTable eagerly builds each visible row.
-  // Keep eager DataTable batches small on wide desktop windows.
-  static const int _timelineEntryPageSize = 12;
+  static const int _timelineEntryPageSize = 40;
   int _visibleTimelineEntryCount = _timelineEntryPageSize;
   final Set<String> _expandedSnapshots = <String>{};
   String _searchQuery = '';
@@ -2603,7 +2602,7 @@ class _SnapshotEntriesScreenState extends State<SnapshotEntriesScreen> {
         ).textTheme.bodyLarge?.copyWith(fontSize: 14);
 
         return Card(
-          clipBehavior: Clip.hardEdge,
+          clipBehavior: Clip.antiAlias,
           child: Padding(
             padding: const EdgeInsets.fromLTRB(8, 8, 8, 12),
             child: ConstrainedBox(
