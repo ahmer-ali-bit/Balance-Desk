@@ -77,7 +77,14 @@ class LinkedWorkspaceConfig {
 /// never in SharedPreferences or the SQLite ledger.
 class LinkedDeviceCredentials {
   LinkedDeviceCredentials({FlutterSecureStorage? storage})
-    : _storage = storage ?? const FlutterSecureStorage();
+    : _storage =
+          storage ??
+          const FlutterSecureStorage(
+            // Ad-hoc macOS builds cannot claim Keychain Sharing entitlements.
+            // Use the legacy macOS Keychain so local builds don't need a
+            // provisioning profile just to store linked-device credentials.
+            mOptions: MacOsOptions(useDataProtectionKeyChain: false),
+          );
 
   static const String _prefix = 'balance_desk.linked_device.';
   final FlutterSecureStorage _storage;
