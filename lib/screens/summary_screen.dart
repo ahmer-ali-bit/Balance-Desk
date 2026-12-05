@@ -43,7 +43,9 @@ class _SummaryScreenState extends State<SummaryScreen> {
   String _searchQuery = '';
   bool _showSummaryTools = false;
   bool _showSummaryTotals = false;
-  static const int _summaryPageSize = 100;
+  // The desktop summary uses DataTable (eager layout); page rows in smaller
+  // batches to keep first paint and fullscreen relayout responsive.
+  static const int _summaryPageSize = 40;
   int _visibleSummaryCount = _summaryPageSize;
   StreamSubscription<void>? _dataSubscription;
   Timer? _reloadDebounce;
