@@ -1,5 +1,4 @@
 import 'dart:math' as math;
-import 'dart:ui' show PointMode;
 
 import 'package:material_ui/material_ui.dart';
 
@@ -82,8 +81,9 @@ class ShellToolEntry {
   final bool badge;
 }
 
-/// Warm paper canvas with a faint ledger dot grid and one quiet radial
-/// emerald glow. Keeps the content area tactile without competing with data.
+/// Lightweight paper/ink backdrop. A small set of GPU gradients keeps the
+/// shell decorative without per-pixel dot-list generation during fullscreen
+/// resize events.
 class AppShellBackdrop extends StatelessWidget {
   const AppShellBackdrop({super.key, required this.child});
 
@@ -91,8 +91,13 @@ class AppShellBackdrop extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final brightness = Theme.of(context).brightness;
-    final isLight = brightness == Brightness.light;
+    final isLight = Theme.of(context).brightness == Brightness.light;
+    final baseColors = isLight
+        ? const [Color(0xFFF6F7F2), Color(0xFFEEF0E8)]
+        : const [Color(0xFF101713), Color(0xFF0C120E)];
+    final glowColors = isLight
+        ? const [Color(0x1F0E5F3D), Color(0x000E5F3D)]
+        : const [Color(0x2E5BE0A4), Color(0x005BE0A4)];
 
     return Stack(
       fit: StackFit.expand,
@@ -102,72 +107,23 @@ class AppShellBackdrop extends StatelessWidget {
             gradient: LinearGradient(
               begin: Alignment.topLeft,
               end: Alignment.bottomRight,
-              colors: isLight
-                  ? const [Color(0xFFF6F7F2), Color(0xFFEEF0E8)]
-                  : const [Color(0xFF101713), Color(0xFF0C120E)],
+              colors: baseColors,
             ),
           ),
         ),
-        RepaintBoundary(
-          child: CustomPaint(
-            painter: _LedgerGridPainter(isLight: isLight),
-            size: Size.infinite,
+        DecoratedBox(
+          decoration: BoxDecoration(
+            gradient: RadialGradient(
+              center: const Alignment(1.15, -1.1),
+              radius: 1.15,
+              colors: glowColors,
+            ),
           ),
         ),
         child,
       ],
     );
   }
-}
-
-class _LedgerGridPainter extends CustomPainter {
-  const _LedgerGridPainter({required this.isLight});
-
-  final bool isLight;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final dotColor = isLight
-        ? const Color(0xFF182420).withValues(alpha: 0.055)
-        : const Color(0xFF7CF2B4).withValues(alpha: 0.05);
-    // Keep fullscreen/large-display repaints bounded. The old fixed 22px grid
-    // generated tens of thousands of offsets on 4K displays while the window
-    // was resizing, despite the dots being purely decorative.
-    const maxGridPoints = 2400.0;
-    final spacing = math.max(
-      22.0,
-      math.sqrt((size.width * size.height) / maxGridPoints),
-    ).toDouble();
-    final points = <Offset>[];
-    for (var y = spacing / 2; y < size.height; y += spacing) {
-      for (var x = spacing / 2; x < size.width; x += spacing) {
-        points.add(Offset(x, y));
-      }
-    }
-    canvas.drawPoints(
-      PointMode.points,
-      points,
-      Paint()
-        ..color = dotColor
-        ..strokeWidth = 2.1
-        ..strokeCap = StrokeCap.round,
-    );
-
-    // A single, quiet mint aura rising from the top-right corner.
-    final glow = Paint()
-      ..shader = RadialGradient(
-        center: const Alignment(1.15, -1.1),
-        radius: 1.15,
-        colors: isLight
-            ? const [Color(0x1F0E5F3D), Color(0x000E5F3D)]
-            : const [Color(0x2E5BE0A4), Color(0x005BE0A4)],
-      ).createShader(Offset.zero & size);
-    canvas.drawRect(Offset.zero & size, glow);
-  }
-
-  @override
-  bool shouldRepaint(covariant _LedgerGridPainter oldDelegate) =>
-      oldDelegate.isLight != isLight;
 }
 
 /// Floating content panel — crisp card on the paper canvas.
