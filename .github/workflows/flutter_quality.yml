@@ -48,7 +48,7 @@ jobs:
       - name: Build ad-hoc signed macOS debug app
         run: flutter build macos --debug
 
-      - name: Verify debug signature and Keychain entitlement
+      - name: Verify debug signature and no Keychain Sharing entitlement
         shell: bash
         run: |
           set -euo pipefail
@@ -56,12 +56,15 @@ jobs:
           test -n "$APP_PATH"
           codesign --verify --deep --strict --verbose=2 "$APP_PATH"
           codesign -d --entitlements :- "$APP_PATH" > "$RUNNER_TEMP/debug-entitlements.plist" 2>/dev/null
-          /usr/libexec/PlistBuddy -c 'Print :keychain-access-groups' "$RUNNER_TEMP/debug-entitlements.plist" >/dev/null
+          if grep -q 'keychain-access-groups' "$RUNNER_TEMP/debug-entitlements.plist"; then
+            echo 'Unexpected Keychain Sharing entitlement in ad-hoc debug build.' >&2
+            exit 1
+          fi
 
       - name: Build ad-hoc signed macOS release app
         run: flutter build macos --release
 
-      - name: Verify release signature and Keychain entitlement
+      - name: Verify release signature and no Keychain Sharing entitlement
         shell: bash
         run: |
           set -euo pipefail
@@ -69,4 +72,7 @@ jobs:
           test -n "$APP_PATH"
           codesign --verify --deep --strict --verbose=2 "$APP_PATH"
           codesign -d --entitlements :- "$APP_PATH" > "$RUNNER_TEMP/release-entitlements.plist" 2>/dev/null
-          /usr/libexec/PlistBuddy -c 'Print :keychain-access-groups' "$RUNNER_TEMP/release-entitlements.plist" >/dev/null
+          if grep -q 'keychain-access-groups' "$RUNNER_TEMP/release-entitlements.plist"; then
+            echo 'Unexpected Keychain Sharing entitlement in ad-hoc release build.' >&2
+            exit 1
+          fi
