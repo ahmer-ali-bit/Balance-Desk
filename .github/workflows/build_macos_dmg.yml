@@ -63,11 +63,10 @@ jobs:
           brew install create-dmg
           APP_PATH="$(find build/macos/Build/Products/Release -maxdepth 1 -type d -name '*.app' -print -quit)"
           test -n "$APP_PATH"
-          # Use the Xcode source plist directly; the plugin needs the empty
-          # keychain-access-groups entitlement carried through ad-hoc signing.
+          # Keep the app's sandbox entitlements; secure storage uses the
+          # legacy macOS Keychain and does not require Keychain Sharing.
           APP_ENTITLEMENTS="macos/Runner/Release.entitlements"
           plutil -lint "$APP_ENTITLEMENTS"
-          /usr/libexec/PlistBuddy -c 'Print :keychain-access-groups' "$APP_ENTITLEMENTS" >/dev/null
 
           mkdir -p build/packaging/stage
           STAGED_APP="build/packaging/stage/Ledger Pro.app"
@@ -78,11 +77,14 @@ jobs:
           echo "Ledger Pro executable architectures: $ARCHS"
           [[ "$ARCHS" == *x86_64* ]]
 
-          # Preserve the Keychain entitlement in the personal-use ad-hoc signature.
+          # Reapply the sandbox entitlements for the personal-use ad-hoc signature.
           codesign --force --deep --sign - --timestamp=none --entitlements "$APP_ENTITLEMENTS" "$STAGED_APP"
           codesign --verify --deep --strict --verbose=2 "$STAGED_APP"
           codesign --display --entitlements :- "$STAGED_APP" > "$RUNNER_TEMP/staged-entitlements.plist" 2>/dev/null
-          /usr/libexec/PlistBuddy -c 'Print :keychain-access-groups' "$RUNNER_TEMP/staged-entitlements.plist" >/dev/null
+          if grep -q 'keychain-access-groups' "$RUNNER_TEMP/staged-entitlements.plist"; then
+            echo 'Unexpected Keychain Sharing entitlement in staged ad-hoc app.' >&2
+            exit 1
+          fi
 
           rm -rf build/packaging/stage/.background
           DMG_PATH="build/packaging/Ledger-Pro-macOS.dmg"
