@@ -338,10 +338,15 @@ class _CustomerListScreenState extends State<CustomerListScreen> {
   }
 
   bool _canEdit(BuildContext context, {bool listen = true}) {
-    return !Provider.of<LinkedDevicesProvider>(
-      context,
-      listen: listen,
-    ).isReadOnly;
+    if (!listen) {
+      return !Provider.of<LinkedDevicesProvider>(
+        context,
+        listen: false,
+      ).isReadOnly;
+    }
+    return !context.select<LinkedDevicesProvider, bool>(
+      (provider) => provider.isReadOnly,
+    );
   }
 
   Widget _buildPremiumMobileCustomerLayout({
@@ -452,37 +457,43 @@ class _CustomerListScreenState extends State<CustomerListScreen> {
     final visibleCount = customers.length < _visibleCustomerCount
         ? customers.length
         : _visibleCustomerCount;
-    return Column(
-      children: <Widget>[
-        for (var index = 0; index < visibleCount; index++) ...[
-          Padding(
-            padding: EdgeInsets.only(
-              bottom: index == visibleCount - 1 ? 12 : 10,
-            ),
-            child: MobilePremiumCustomerCard(
-              name: customers[index].name,
-              ledgerPageNo: _pageNoFor(customers[index]),
-              isStockLedger: customers[index].isStockLedger,
-              onTap: () => _openLedger(customers[index]),
-              onDelete: () => _confirmDelete(customers[index]),
-              canEdit: canEdit,
-            ),
-          ),
-        ],
-        if (visibleCount < customers.length)
-          Padding(
+    final hasMore = visibleCount < customers.length;
+    return ListView.builder(
+      primary: false,
+      shrinkWrap: true,
+      physics: const NeverScrollableScrollPhysics(),
+      itemCount: visibleCount + (hasMore ? 1 : 0),
+      itemBuilder: (BuildContext context, int index) {
+        if (index == visibleCount) {
+          final remaining = customers.length - visibleCount;
+          final nextCount = remaining < _customerPageSize
+              ? remaining
+              : _customerPageSize;
+          return Padding(
             padding: const EdgeInsets.only(bottom: 12),
             child: OutlinedButton.icon(
               onPressed: () => setState(() {
                 _visibleCustomerCount += _customerPageSize;
               }),
               icon: const Icon(Icons.expand_more_rounded),
-              label: Text(
-                'Show ${customers.length - visibleCount < _customerPageSize ? customers.length - visibleCount : _customerPageSize} more customers',
-              ),
+              label: Text('Show $nextCount more customers'),
             ),
+          );
+        }
+
+        final customer = customers[index];
+        return Padding(
+          padding: EdgeInsets.only(bottom: index == visibleCount - 1 ? 12 : 10),
+          child: MobilePremiumCustomerCard(
+            name: customer.name,
+            ledgerPageNo: _pageNoFor(customer),
+            isStockLedger: customer.isStockLedger,
+            onTap: () => _openLedger(customer),
+            onDelete: () => _confirmDelete(customer),
+            canEdit: canEdit,
           ),
-      ],
+        );
+      },
     );
   }
 

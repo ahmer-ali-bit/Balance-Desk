@@ -495,7 +495,9 @@ class _AppShellScreenState extends State<AppShellScreen> {
   }
 
   bool _canEdit(BuildContext context) {
-    return !Provider.of<LinkedDevicesProvider>(context).isReadOnly;
+    return !context.select<LinkedDevicesProvider, bool>(
+      (provider) => provider.isReadOnly,
+    );
   }
 
   void _closeDrawerIfNeeded(bool closeDrawerOnAction) {

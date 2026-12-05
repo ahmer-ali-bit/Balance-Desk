@@ -23,10 +23,14 @@ class _BackupRestoreScreenState extends State<BackupRestoreScreen> {
   bool _isLoading = true;
 
   bool _canEdit(BuildContext context) =>
-      !Provider.of<LinkedDevicesProvider>(context).isReadOnly;
+      !context.select<LinkedDevicesProvider, bool>(
+        (provider) => provider.isReadOnly,
+      );
 
   bool _canExport(BuildContext context) =>
-      Provider.of<LinkedDevicesProvider>(context).canExport;
+      context.select<LinkedDevicesProvider, bool>(
+        (provider) => provider.canExport,
+      );
 
   @override
   void initState() {

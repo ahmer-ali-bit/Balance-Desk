@@ -74,17 +74,27 @@ class _SummaryScreenState extends State<SummaryScreen> {
   }
 
   bool _canEdit(BuildContext context, {bool listen = true}) {
-    return !Provider.of<LinkedDevicesProvider>(
-      context,
-      listen: listen,
-    ).isReadOnly;
+    if (!listen) {
+      return !Provider.of<LinkedDevicesProvider>(
+        context,
+        listen: false,
+      ).isReadOnly;
+    }
+    return !context.select<LinkedDevicesProvider, bool>(
+      (provider) => provider.isReadOnly,
+    );
   }
 
   bool _canExport(BuildContext context, {bool listen = true}) {
-    return Provider.of<LinkedDevicesProvider>(
-      context,
-      listen: listen,
-    ).canExport;
+    if (!listen) {
+      return Provider.of<LinkedDevicesProvider>(
+        context,
+        listen: false,
+      ).canExport;
+    }
+    return context.select<LinkedDevicesProvider, bool>(
+      (provider) => provider.canExport,
+    );
   }
 
   Future<void> _loadSummary() async {
@@ -1271,60 +1281,62 @@ class _SummaryScreenState extends State<SummaryScreen> {
                       ),
                     ),
                   ],
-                  rows: <DataRow>[
-                    ...customers.map((item) {
-                      return DataRow(
-                        onLongPress: () =>
-                            _navigateToCustomerLedger(item.customer),
-                        cells: <DataCell>[
-                          DataCell(
-                            SizedBox(
-                              width: 240,
-                              child: Text(
-                                item.customer.name,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                              ),
+                  rows: List<DataRow>.generate(customers.length, (
+                    int index,
+                  ) {
+                    final item = customers[index];
+                    return DataRow.byIndex(
+                      index: index,
+                      onLongPress: () =>
+                          _navigateToCustomerLedger(item.customer),
+                      cells: <DataCell>[
+                        DataCell(
+                          SizedBox(
+                            width: 240,
+                            child: Text(
+                              item.customer.name,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
                             ),
                           ),
-                          DataCell(
-                            Text(item.pageNo.isEmpty ? '-' : item.pageNo),
+                        ),
+                        DataCell(
+                          Text(item.pageNo.isEmpty ? '-' : item.pageNo),
+                        ),
+                        DataCell(
+                          Text(
+                            _formatAmount(item.totalDebit),
+                            style: TextStyle(
+                              color: item.customer.isStockLedger
+                                  ? AppColors.buy
+                                  : AppColors.debit,
+                            ),
                           ),
-                          DataCell(
-                            Text(
-                              _formatAmount(item.totalDebit),
+                        ),
+                        DataCell(
+                          Text(
+                            _formatAmount(item.totalCredit),
+                            style: TextStyle(
+                              color: item.customer.isStockLedger
+                                  ? AppColors.sell
+                                  : AppColors.credit,
+                            ),
+                          ),
+                        ),
+                        DataCell(
+                          Padding(
+                            padding: const EdgeInsets.only(left: 32),
+                            child: Text(
+                              _formatBalance(item.balance),
                               style: TextStyle(
-                                color: item.customer.isStockLedger
-                                    ? AppColors.buy
-                                    : AppColors.debit,
+                                color: AppColors.balanceColor(item.balance),
                               ),
                             ),
                           ),
-                          DataCell(
-                            Text(
-                              _formatAmount(item.totalCredit),
-                              style: TextStyle(
-                                color: item.customer.isStockLedger
-                                    ? AppColors.sell
-                                    : AppColors.credit,
-                              ),
-                            ),
-                          ),
-                          DataCell(
-                            Padding(
-                              padding: const EdgeInsets.only(left: 32),
-                              child: Text(
-                                _formatBalance(item.balance),
-                                style: TextStyle(
-                                  color: AppColors.balanceColor(item.balance),
-                                ),
-                              ),
-                            ),
-                          ),
-                        ],
-                      );
-                    }),
-                  ],
+                        ),
+                      ],
+                    );
+                  }, growable: false),
                 ),
               ),
             ),

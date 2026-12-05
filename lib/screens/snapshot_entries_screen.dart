@@ -72,17 +72,27 @@ class _SnapshotEntriesScreenState extends State<SnapshotEntriesScreen> {
       _snapshots.isEmpty ? null : _snapshots.last;
 
   bool _canEdit(BuildContext context, {bool listen = true}) {
-    return !Provider.of<LinkedDevicesProvider>(
-      context,
-      listen: listen,
-    ).isReadOnly;
+    if (!listen) {
+      return !Provider.of<LinkedDevicesProvider>(
+        context,
+        listen: false,
+      ).isReadOnly;
+    }
+    return !context.select<LinkedDevicesProvider, bool>(
+      (provider) => provider.isReadOnly,
+    );
   }
 
   bool _canExport(BuildContext context, {bool listen = true}) {
-    return Provider.of<LinkedDevicesProvider>(
-      context,
-      listen: listen,
-    ).canExport;
+    if (!listen) {
+      return Provider.of<LinkedDevicesProvider>(
+        context,
+        listen: false,
+      ).canExport;
+    }
+    return context.select<LinkedDevicesProvider, bool>(
+      (provider) => provider.canExport,
+    );
   }
 
   double get _openingDebitBalance =>
