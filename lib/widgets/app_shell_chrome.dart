@@ -102,32 +102,22 @@ class AppShellBackdrop extends StatelessWidget {
     return Stack(
       fit: StackFit.expand,
       children: <Widget>[
-        // Cache the static full-window gradients independently from the
-        // scrolling page. Without this boundary, scrolling/rebuilding content
-        // can repaint the large background surface on every frame.
-        RepaintBoundary(
-          child: Stack(
-            fit: StackFit.expand,
-            children: <Widget>[
-              DecoratedBox(
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                    colors: baseColors,
-                  ),
-                ),
-              ),
-              DecoratedBox(
-                decoration: BoxDecoration(
-                  gradient: RadialGradient(
-                    center: const Alignment(1.15, -1.1),
-                    radius: 1.15,
-                    colors: glowColors,
-                  ),
-                ),
-              ),
-            ],
+        DecoratedBox(
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: baseColors,
+            ),
+          ),
+        ),
+        DecoratedBox(
+          decoration: BoxDecoration(
+            gradient: RadialGradient(
+              center: const Alignment(1.15, -1.1),
+              radius: 1.15,
+              colors: glowColors,
+            ),
           ),
         ),
         child,

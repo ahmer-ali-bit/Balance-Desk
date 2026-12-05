@@ -83,7 +83,6 @@ class _LedgerViewState extends State<_LedgerView> {
   final PdfService _pdfService = const PdfService();
   final ExportService _exportService = const ExportService();
   final ScrollController _tableVerticalController = ScrollController();
-  final ScrollController _entryListScrollController = ScrollController();
   final TextEditingController _openingDebitController = TextEditingController();
   final TextEditingController _openingCreditController =
       TextEditingController();
@@ -98,10 +97,9 @@ class _LedgerViewState extends State<_LedgerView> {
   String _lastOpeningBalanceSignature = '';
   final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
   bool _didAutoOpenAddEntry = false;
-  // DataTable performs intrinsic column sizing across every row. Keep batches
-  // small so wide-window relayouts stay responsive; older entries load on
-  // demand.
-  static const int _entryPageSize = 12;
+  // The ledger DataTable is eager; reveal entries in smaller batches to avoid
+  // expensive full-screen relayouts with long ledgers.
+  static const int _entryPageSize = 40;
   int _visibleEntryCount = _entryPageSize;
   List<Entry>? _cachedBalanceEntries;
   bool? _cachedBalanceIsStockLedger;
@@ -138,7 +136,6 @@ class _LedgerViewState extends State<_LedgerView> {
   @override
   void dispose() {
     _tableVerticalController.dispose();
-    _entryListScrollController.dispose();
     _openingDebitController.dispose();
     _openingCreditController.dispose();
     _openingBuyBagsController.dispose();
@@ -3031,10 +3028,7 @@ class _LedgerViewState extends State<_LedgerView> {
             final isDesktop =
                 PlatformHelper.isDesktop && constraints.maxWidth >= 980;
             final isCompact = !isDesktop && constraints.maxWidth < 760;
-            // Desktop DataTable uses intrinsic sizing for every visible cell.
-            // Prefer the bounded, lazy card list on desktop at every width.
-            final useCardLayout =
-                PlatformHelper.isDesktop || constraints.maxWidth < 1100;
+            final useCardLayout = constraints.maxWidth < 1100;
             final hasFab = isCompact;
             const desktopHorizontalPadding = 20.0;
             final desktopPageWidth = constraints.maxWidth;
@@ -3432,7 +3426,7 @@ class _LedgerViewState extends State<_LedgerView> {
 
         return _withMoreEntries(
           Card(
-          clipBehavior: Clip.hardEdge,
+          clipBehavior: Clip.antiAlias,
           child: Padding(
             padding: const EdgeInsets.fromLTRB(8, 8, 8, 12),
             child: ConstrainedBox(
@@ -3668,12 +3662,9 @@ class _LedgerViewState extends State<_LedgerView> {
         ? entries.length
         : _visibleEntryCount;
 
-    final isDesktopViewport =
-        PlatformHelper.isDesktop && MediaQuery.sizeOf(context).width >= 980;
-    final list = ListView.builder(
-      controller: isDesktopViewport ? _entryListScrollController : null,
-      shrinkWrap: !isDesktopViewport,
-      physics: isDesktopViewport ? null : const NeverScrollableScrollPhysics(),
+    return ListView.builder(
+      shrinkWrap: true,
+      physics: const NeverScrollableScrollPhysics(),
       itemCount: visibleEntryCount,
       itemBuilder: (context, index) {
         final value = balances[index];
@@ -3696,13 +3687,6 @@ class _LedgerViewState extends State<_LedgerView> {
         );
       },
     );
-
-    if (!isDesktopViewport) return list;
-
-    final viewportHeight = (MediaQuery.sizeOf(context).height * 0.58)
-        .clamp(360.0, 640.0)
-        .toDouble();
-    return SizedBox(height: viewportHeight, child: list);
   }
 
   Widget _buildLedgerEntryCard(

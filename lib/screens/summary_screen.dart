@@ -43,9 +43,9 @@ class _SummaryScreenState extends State<SummaryScreen> {
   String _searchQuery = '';
   bool _showSummaryTools = false;
   bool _showSummaryTotals = false;
-  // DataTable performs intrinsic sizing across every row; page rows in small
+  // The desktop summary uses DataTable (eager layout); page rows in smaller
   // batches to keep first paint and fullscreen relayout responsive.
-  static const int _summaryPageSize = 12;
+  static const int _summaryPageSize = 40;
   int _visibleSummaryCount = _summaryPageSize;
   StreamSubscription<void>? _dataSubscription;
   Timer? _reloadDebounce;
@@ -1233,14 +1233,9 @@ class _SummaryScreenState extends State<SummaryScreen> {
   ) {
     return LayoutBuilder(
       builder: (BuildContext context, BoxConstraints constraints) {
-        final useLazyDesktopList = PlatformHelper.isDesktop;
         final isCompactTable = constraints.maxWidth < 1100;
-        if (useLazyDesktopList || isCompactTable) {
-          return _buildSummaryCardList(
-            context,
-            customers,
-            virtualizedViewport: useLazyDesktopList,
-          );
+        if (isCompactTable) {
+          return _buildSummaryCardList(context, customers);
         }
 
         final dataTextStyle = Theme.of(
@@ -1248,7 +1243,7 @@ class _SummaryScreenState extends State<SummaryScreen> {
         ).textTheme.bodyLarge?.copyWith(fontSize: 14);
 
         return Card(
-          clipBehavior: Clip.hardEdge,
+          clipBehavior: Clip.antiAlias,
           child: Padding(
             padding: const EdgeInsets.fromLTRB(8, 8, 8, 12),
             child: ConstrainedBox(
@@ -1337,12 +1332,11 @@ class _SummaryScreenState extends State<SummaryScreen> {
 
   Widget _buildSummaryCardList(
     BuildContext context,
-    List<_CustomerSummary> customers, {
-    bool virtualizedViewport = false,
-  }) {
-    final list = ListView.builder(
-      shrinkWrap: !virtualizedViewport,
-      physics: virtualizedViewport ? null : const NeverScrollableScrollPhysics(),
+    List<_CustomerSummary> customers,
+  ) {
+    return ListView.builder(
+      shrinkWrap: true,
+      physics: const NeverScrollableScrollPhysics(),
       itemCount: customers.length,
       itemBuilder: (context, index) {
         final item = customers[index];
@@ -1355,12 +1349,6 @@ class _SummaryScreenState extends State<SummaryScreen> {
         );
       },
     );
-
-    if (!virtualizedViewport) return list;
-    final viewportHeight = (MediaQuery.sizeOf(context).height * 0.58)
-        .clamp(360.0, 640.0)
-        .toDouble();
-    return SizedBox(height: viewportHeight, child: list);
   }
 
   Widget _buildSummaryListCard(BuildContext context, _CustomerSummary item) {
