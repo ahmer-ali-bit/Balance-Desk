@@ -2756,8 +2756,8 @@ class _SnapshotEntriesScreenState extends State<SnapshotEntriesScreen> {
         DataCell(
           Text(
             _formatEntryAmount(item.debit),
-            style: const TextStyle(
-              color: AppColors.debit,
+            style: TextStyle(
+              color: item.isStockLedger ? AppColors.sell : AppColors.debit,
               fontWeight: FontWeight.bold,
             ),
           ),
@@ -2765,8 +2765,8 @@ class _SnapshotEntriesScreenState extends State<SnapshotEntriesScreen> {
         DataCell(
           Text(
             _formatEntryAmount(item.credit),
-            style: const TextStyle(
-              color: AppColors.credit,
+            style: TextStyle(
+              color: item.isStockLedger ? AppColors.buy : AppColors.credit,
               fontWeight: FontWeight.bold,
             ),
           ),
