@@ -1,6 +1,5 @@
 import 'dart:async';
 import 'dart:math' as math;
-import 'dart:ui';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
@@ -3039,7 +3038,10 @@ class _LedgerViewState extends State<_LedgerView> {
                 24.0 +
                 MediaQuery.viewInsetsOf(context).bottom +
                 (hasFab ? 84.0 : 0.0);
-            final pageContent = Column(
+            // Keep the scrolling page in its own layer so scroll offset
+            // changes only repaint this content, not the static backdrop.
+            final pageContent = RepaintBoundary(
+              child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
                 if (isCompact)
@@ -3067,6 +3069,7 @@ class _LedgerViewState extends State<_LedgerView> {
                   compactLayout: useCardLayout,
                 ),
               ],
+              ),
             );
 
             return Scaffold(
@@ -3315,7 +3318,13 @@ class _LedgerViewState extends State<_LedgerView> {
                         children: <Widget>[
                           Positioned.fill(
                             child: IgnorePointer(
-                              child: _buildScreenBackground(context),
+                              // The backdrop is static (flat fill + a faint
+                              // decorative circle). Keep it in its own layer so
+                              // scrolling the ledger below never re-rasterizes
+                              // the full-window background.
+                              child: RepaintBoundary(
+                                child: _buildScreenBackground(context),
+                              ),
                             ),
                           ),
                           if (isDesktop)
@@ -3577,11 +3586,15 @@ class _LedgerViewState extends State<_LedgerView> {
     final visibleCount = _visibleEntryCount < totalCount
         ? _visibleEntryCount
         : totalCount;
-    if (visibleCount >= totalCount) return entriesWidget;
+    // The entries table/cards are the heaviest surface on this page. Keep them
+    // in their own layer so toggling "show more" (which only changes the button
+    // below) never forces the entry list itself to re-rasterize.
+    final isolatedEntries = RepaintBoundary(child: entriesWidget);
+    if (visibleCount >= totalCount) return isolatedEntries;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
-        entriesWidget,
+        isolatedEntries,
         const SizedBox(height: 12),
         Center(
           child: OutlinedButton.icon(
@@ -6106,11 +6119,12 @@ class _CustomerInfoTile extends StatelessWidget {
         minWidth: 120,
         maxWidth: maxWidth ?? double.infinity,
       ),
-      child: ClipRRect(
-        borderRadius: borderRadius,
-        child: BackdropFilter(
-          filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
-          child: Container(
+      // A BackdropFilter + Gaussian blur here forced a full-size saveLayer on
+      // every frame the header stayed visible, which dominated fullscreen
+      // raster time. The area behind these tiles is a flat fill, so the same
+      // translucent panel renders the identical look without the per-frame
+      // filter/saveLayer cost.
+      child: Container(
             padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(
               color: isMetric
@@ -6190,9 +6204,7 @@ class _CustomerInfoTile extends StatelessWidget {
                 ),
               ],
             ),
-          ),
         ),
-      ),
     );
   }
 }

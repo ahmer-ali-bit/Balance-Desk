@@ -306,7 +306,7 @@ class _CustomerListScreenState extends State<CustomerListScreen> {
                           ),
                           const SizedBox(height: 8),
                         ],
-                        Expanded(child: body),
+                        Expanded(child: RepaintBoundary(child: body)),
                       ],
                     ),
                   );

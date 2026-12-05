@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:ui' show PointMode;
 
 import 'package:material_ui/material_ui.dart';
 
@@ -544,14 +545,25 @@ class _SplashGridPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    final paint = Paint()
-      ..color = const Color(0xFF7CF2B4).withValues(alpha: 0.05);
+    // One batched drawPoints call instead of thousands of drawCircle calls.
+    // Round caps at strokeWidth == 2 * radius produce identical dots, which
+    // matters on fullscreen Retina displays where the loop used to issue
+    // 5k+ individual draw commands every frame.
     const spacing = 24.0;
+    final points = <Offset>[];
     for (var y = spacing / 2; y < size.height; y += spacing) {
       for (var x = spacing / 2; x < size.width; x += spacing) {
-        canvas.drawCircle(Offset(x, y), 1.1, paint);
+        points.add(Offset(x, y));
       }
     }
+    canvas.drawPoints(
+      PointMode.points,
+      points,
+      Paint()
+        ..color = const Color(0xFF7CF2B4).withValues(alpha: 0.05)
+        ..strokeWidth = 2.2
+        ..strokeCap = StrokeCap.round,
+    );
   }
 
   @override
@@ -566,15 +578,22 @@ class _PaperGridPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    final paint = Paint()
-      ..color = (isLight ? const Color(0xFF182420) : const Color(0xFF7CF2B4))
-          .withValues(alpha: isLight ? 0.05 : 0.045);
     const spacing = 24.0;
+    final points = <Offset>[];
     for (var y = spacing / 2; y < size.height; y += spacing) {
       for (var x = spacing / 2; x < size.width; x += spacing) {
-        canvas.drawCircle(Offset(x, y), 1.05, paint);
+        points.add(Offset(x, y));
       }
     }
+    canvas.drawPoints(
+      PointMode.points,
+      points,
+      Paint()
+        ..color = (isLight ? const Color(0xFF182420) : const Color(0xFF7CF2B4))
+            .withValues(alpha: isLight ? 0.05 : 0.045)
+        ..strokeWidth = 2.1
+        ..strokeCap = StrokeCap.round,
+    );
   }
 
   @override

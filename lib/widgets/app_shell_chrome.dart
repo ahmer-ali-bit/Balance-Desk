@@ -97,20 +97,15 @@ class AppShellBackdrop extends StatelessWidget {
     return Stack(
       fit: StackFit.expand,
       children: <Widget>[
-        DecoratedBox(
-          decoration: BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: isLight
-                  ? const [Color(0xFFF6F7F2), Color(0xFFEEF0E8)]
-                  : const [Color(0xFF101713), Color(0xFF0C120E)],
-            ),
-          ),
-        ),
+        // The whole canvas (gradient + dot grid + glow) is static, so it lives
+        // in a single layer. It used to be two stacked layers — a graded
+        // DecoratedBox plus a CustomPaint — which meant the compositor had to
+        // blend two full-window surfaces on every frame. Folding the fill into
+        // the same painter removes that second full-size layer from the frame
+        // without changing a single pixel of the result.
         RepaintBoundary(
           child: CustomPaint(
-            painter: _LedgerGridPainter(isLight: isLight),
+            painter: _ShellCanvasPainter(isLight: isLight),
             size: Size.infinite,
           ),
         ),
@@ -120,13 +115,27 @@ class AppShellBackdrop extends StatelessWidget {
   }
 }
 
-class _LedgerGridPainter extends CustomPainter {
-  const _LedgerGridPainter({required this.isLight});
+class _ShellCanvasPainter extends CustomPainter {
+  const _ShellCanvasPainter({required this.isLight});
 
   final bool isLight;
 
   @override
   void paint(Canvas canvas, Size size) {
+    final rect = Offset.zero & size;
+
+    canvas.drawRect(
+      rect,
+      Paint()
+        ..shader = LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: isLight
+              ? const [Color(0xFFF6F7F2), Color(0xFFEEF0E8)]
+              : const [Color(0xFF101713), Color(0xFF0C120E)],
+        ).createShader(rect),
+    );
+
     final dotColor = isLight
         ? const Color(0xFF182420).withValues(alpha: 0.055)
         : const Color(0xFF7CF2B4).withValues(alpha: 0.05);
@@ -166,7 +175,7 @@ class _LedgerGridPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(covariant _LedgerGridPainter oldDelegate) =>
+  bool shouldRepaint(covariant _ShellCanvasPainter oldDelegate) =>
       oldDelegate.isLight != isLight;
 }
 

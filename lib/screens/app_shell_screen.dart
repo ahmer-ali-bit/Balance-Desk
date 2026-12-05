@@ -171,7 +171,12 @@ class _AppShellScreenState extends State<AppShellScreen> {
               children: <Widget>[
                 SizedBox(
                   width: ShellMetrics.sidebarWidth,
-                  child: _buildSidebar(closeDrawerOnAction: false),
+                  // The rail paints a full-height gradient, anti-aliased rounded
+                  // clip and drop shadow. Keep it in its own layer so page
+                  // repaints below never force it to re-rasterize.
+                  child: RepaintBoundary(
+                    child: _buildSidebar(closeDrawerOnAction: false),
+                  ),
                 ),
                 const SizedBox(width: 20),
                 Expanded(
@@ -181,7 +186,12 @@ class _AppShellScreenState extends State<AppShellScreen> {
                       _buildDesktopHeader(destination),
                       const SizedBox(height: 12),
                       Expanded(
-                        child: ShellContentSheet(child: content),
+                        child: ShellContentSheet(
+                          // Isolate the page from the sheet's rounded border and
+                          // 16px blurred shadow: scrolling a table repaints only
+                          // this layer instead of the whole window.
+                          child: RepaintBoundary(child: content),
+                        ),
                       ),
                     ],
                   ),
@@ -273,7 +283,8 @@ class _AppShellScreenState extends State<AppShellScreen> {
             ),
             Divider(height: 1, color: colorScheme.outlineVariant),
             Expanded(
-              child: content,
+              // Keep page repaints confined to the content area on phones too.
+              child: RepaintBoundary(child: content),
             ),
           ],
         ),
