@@ -18,8 +18,26 @@ class AppColors {
   static const Color creditLight = Color(0xFFFBE7EC);
   static const Color creditSurface = Color(0xFFFBE7EC);
 
+  // ── Transaction semantics ──
+  // A purchase is shown in red and a sale in green, independent of whether
+  // the underlying ledger records it in its debit or credit column.
+  static const Color buy = credit;
+  static const Color buySurface = creditLight;
+  static const Color sell = debit;
+  static const Color sellSurface = debitLight;
+
   // ── Neutral ──
   static const Color neutral = Color(0xFF667085);
+  static const Color neutralSurface = Color(0xFFF1F3F5);
+
+  /// Remaining quantity/weight: positive is green, negative is red.
+  static Color remainingColor(double value) => balanceColor(value);
+
+  static Color remainingSurface(double value) {
+    if (value > 0) return sellSurface;
+    if (value < 0) return buySurface;
+    return neutralSurface;
+  }
 
   /// Returns the accent color for a balance value.
   /// Positive (debit balance) → deep teal, negative (credit balance) → rose.
