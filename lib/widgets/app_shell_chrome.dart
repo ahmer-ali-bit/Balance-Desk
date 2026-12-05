@@ -130,7 +130,14 @@ class _LedgerGridPainter extends CustomPainter {
     final dotColor = isLight
         ? const Color(0xFF182420).withValues(alpha: 0.055)
         : const Color(0xFF7CF2B4).withValues(alpha: 0.05);
-    const spacing = 22.0;
+    // Keep fullscreen/large-display repaints bounded. The old fixed 22px grid
+    // generated tens of thousands of offsets on 4K displays while the window
+    // was resizing, despite the dots being purely decorative.
+    const maxGridPoints = 2400.0;
+    final spacing = math.max(
+      22.0,
+      math.sqrt((size.width * size.height) / maxGridPoints),
+    ).toDouble();
     final points = <Offset>[];
     for (var y = spacing / 2; y < size.height; y += spacing) {
       for (var x = spacing / 2; x < size.width; x += spacing) {
@@ -190,8 +197,8 @@ class ShellContentSheet extends StatelessWidget {
             color: isLight
                 ? const Color(0xFF182420).withValues(alpha: 0.055)
                 : Colors.black.withValues(alpha: 0.38),
-            blurRadius: 28,
-            offset: const Offset(0, 14),
+            blurRadius: 16,
+            offset: const Offset(0, 8),
           ),
         ],
       ),
@@ -864,8 +871,8 @@ class AppShellSidebar extends StatelessWidget {
                   color: const Color(0xFF0C2B20).withValues(
                     alpha: isLight ? 0.28 : 0.55,
                   ),
-                  blurRadius: 26,
-                  offset: const Offset(6, 0),
+                  blurRadius: 14,
+                  offset: const Offset(4, 0),
                 ),
               ],
       ),

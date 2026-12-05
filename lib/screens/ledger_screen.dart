@@ -6098,6 +6098,7 @@ class _CustomerInfoTile extends StatelessWidget {
     final borderRadius = BorderRadius.circular(22);
 
     final resolvedBg = backgroundColor ?? colorScheme.surfaceContainerLowest;
+    final isDesktop = PlatformHelper.isDesktop;
 
     return ConstrainedBox(
       constraints: BoxConstraints(
@@ -6107,14 +6108,24 @@ class _CustomerInfoTile extends StatelessWidget {
       child: ClipRRect(
         borderRadius: borderRadius,
         child: BackdropFilter(
-          filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
+          // Backdrop blur is expensive when a desktop window is resized or
+          // maximized. Keep the glass treatment on phones, but skip the blur
+          // kernel on desktop where this tile is rendered against a flat card.
+          filter: ImageFilter.blur(
+            sigmaX: isDesktop ? 0 : 10,
+            sigmaY: isDesktop ? 0 : 10,
+          ),
           child: Container(
             padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(
-              color: isMetric
+              color: isDesktop
+                  ? (isMetric ? resolvedBg : colorScheme.surfaceContainerLow)
+                  : isMetric
                   ? resolvedBg.withValues(alpha: isLight ? 0.085 : 0.15)
                   : resolvedBg.withValues(alpha: 0.1),
-              gradient: isMetric
+              gradient: isDesktop
+                  ? null
+                  : isMetric
                   ? (isLight
                         ? null
                         : LinearGradient(
@@ -6134,7 +6145,7 @@ class _CustomerInfoTile extends StatelessWidget {
                         colorScheme.surfaceContainerLow.withValues(alpha: 0.1),
                       ],
                     ),
-              boxShadow: isMetric
+              boxShadow: isMetric && !isDesktop
                   ? <BoxShadow>[
                       BoxShadow(
                         color: resolvedBg.withValues(alpha: 0.1),
