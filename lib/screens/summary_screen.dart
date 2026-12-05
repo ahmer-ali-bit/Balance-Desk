@@ -1242,86 +1242,90 @@ class _SummaryScreenState extends State<SummaryScreen> {
           context,
         ).textTheme.bodyLarge?.copyWith(fontSize: 14);
 
-        return Card(
-          clipBehavior: Clip.antiAlias,
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(8, 8, 8, 12),
-            child: ConstrainedBox(
-              constraints: BoxConstraints(minWidth: constraints.maxWidth),
-              child: DataTable(
-                dataTextStyle: dataTextStyle,
-                horizontalMargin: 12,
-                columnSpacing: 18,
-                headingRowHeight: 56,
-                dataRowMinHeight: 52,
-                dataRowMaxHeight: 58,
-                headingRowColor: WidgetStatePropertyAll<Color?>(
-                  Theme.of(context).colorScheme.surfaceContainerHighest,
-                ),
-                columns: const <DataColumn>[
-                  DataColumn(label: Text('Customer')),
-                  DataColumn(label: Text('Page No')),
-                  DataColumn(label: Text('Total Debit'), numeric: true),
-                  DataColumn(label: Text('Total Credit'), numeric: true),
-                  DataColumn(
-                    label: Padding(
-                      padding: EdgeInsets.only(left: 32),
-                      child: Text('Balance'),
-                    ),
+        return RepaintBoundary(
+          child: Card(
+            clipBehavior: Clip.antiAlias,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(8, 8, 8, 12),
+              child: ConstrainedBox(
+                constraints: BoxConstraints(minWidth: constraints.maxWidth),
+                child: DataTable(
+                  dataTextStyle: dataTextStyle,
+                  horizontalMargin: 12,
+                  columnSpacing: 18,
+                  headingRowHeight: 56,
+                  dataRowMinHeight: 52,
+                  dataRowMaxHeight: 58,
+                  headingRowColor: WidgetStatePropertyAll<Color?>(
+                    Theme.of(context).colorScheme.surfaceContainerHighest,
                   ),
-                ],
-                rows: <DataRow>[
-                  ...customers.map((item) {
-                    return DataRow(
-                      onLongPress: () =>
-                          _navigateToCustomerLedger(item.customer),
-                      cells: <DataCell>[
-                        DataCell(
-                          SizedBox(
-                            width: 240,
-                            child: Text(
-                              item.customer.name,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ),
-                        ),
-                        DataCell(Text(item.pageNo.isEmpty ? '-' : item.pageNo)),
-                        DataCell(
-                          Text(
-                            _formatAmount(item.totalDebit),
-                            style: TextStyle(
-                              color: item.customer.isStockLedger
-                                  ? AppColors.buy
-                                  : AppColors.debit,
-                            ),
-                          ),
-                        ),
-                        DataCell(
-                          Text(
-                            _formatAmount(item.totalCredit),
-                            style: TextStyle(
-                              color: item.customer.isStockLedger
-                                  ? AppColors.sell
-                                  : AppColors.credit,
-                            ),
-                          ),
-                        ),
-                        DataCell(
-                          Padding(
-                            padding: const EdgeInsets.only(left: 32),
-                            child: Text(
-                              _formatBalance(item.balance),
-                              style: TextStyle(
-                                color: AppColors.balanceColor(item.balance),
+                  columns: const <DataColumn>[
+                    DataColumn(label: Text('Customer')),
+                    DataColumn(label: Text('Page No')),
+                    DataColumn(label: Text('Total Debit'), numeric: true),
+                    DataColumn(label: Text('Total Credit'), numeric: true),
+                    DataColumn(
+                      label: Padding(
+                        padding: EdgeInsets.only(left: 32),
+                        child: Text('Balance'),
+                      ),
+                    ),
+                  ],
+                  rows: <DataRow>[
+                    ...customers.map((item) {
+                      return DataRow(
+                        onLongPress: () =>
+                            _navigateToCustomerLedger(item.customer),
+                        cells: <DataCell>[
+                          DataCell(
+                            SizedBox(
+                              width: 240,
+                              child: Text(
+                                item.customer.name,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
                               ),
                             ),
                           ),
-                        ),
-                      ],
-                    );
-                  }),
-                ],
+                          DataCell(
+                            Text(item.pageNo.isEmpty ? '-' : item.pageNo),
+                          ),
+                          DataCell(
+                            Text(
+                              _formatAmount(item.totalDebit),
+                              style: TextStyle(
+                                color: item.customer.isStockLedger
+                                    ? AppColors.buy
+                                    : AppColors.debit,
+                              ),
+                            ),
+                          ),
+                          DataCell(
+                            Text(
+                              _formatAmount(item.totalCredit),
+                              style: TextStyle(
+                                color: item.customer.isStockLedger
+                                    ? AppColors.sell
+                                    : AppColors.credit,
+                              ),
+                            ),
+                          ),
+                          DataCell(
+                            Padding(
+                              padding: const EdgeInsets.only(left: 32),
+                              child: Text(
+                                _formatBalance(item.balance),
+                                style: TextStyle(
+                                  color: AppColors.balanceColor(item.balance),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
+                      );
+                    }),
+                  ],
+                ),
               ),
             ),
           ),

@@ -2601,33 +2601,35 @@ class _SnapshotEntriesScreenState extends State<SnapshotEntriesScreen> {
           context,
         ).textTheme.bodyLarge?.copyWith(fontSize: 14);
 
-        return Card(
-          clipBehavior: Clip.antiAlias,
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(8, 8, 8, 12),
-            child: ConstrainedBox(
-              constraints: BoxConstraints(minWidth: constraints.maxWidth),
-              child: DataTable(
-                dataTextStyle: dataTextStyle,
-                horizontalMargin: 12,
-                columnSpacing: 16,
-                headingRowHeight: 44,
-                dataRowMinHeight: 46,
-                dataRowMaxHeight: 54,
-                headingRowColor: WidgetStatePropertyAll(
-                  Theme.of(context).colorScheme.surfaceContainerLow,
+        return RepaintBoundary(
+          child: Card(
+            clipBehavior: Clip.antiAlias,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(8, 8, 8, 12),
+              child: ConstrainedBox(
+                constraints: BoxConstraints(minWidth: constraints.maxWidth),
+                child: DataTable(
+                  dataTextStyle: dataTextStyle,
+                  horizontalMargin: 12,
+                  columnSpacing: 16,
+                  headingRowHeight: 44,
+                  dataRowMinHeight: 46,
+                  dataRowMaxHeight: 54,
+                  headingRowColor: WidgetStatePropertyAll(
+                    Theme.of(context).colorScheme.surfaceContainerLow,
+                  ),
+                  columns: const <DataColumn>[
+                    DataColumn(label: Text('Customer')),
+                    DataColumn(label: Text('Entry Date')),
+                    DataColumn(label: Text('Description')),
+                    DataColumn(label: Text('Debit'), numeric: true),
+                    DataColumn(label: Text('Credit'), numeric: true),
+                    DataColumn(label: Text('Balance')),
+                    DataColumn(label: Text('Page No')),
+                    DataColumn(label: Text('Action')),
+                  ],
+                  rows: _buildTimelineRows(context, compact: false),
                 ),
-                columns: const <DataColumn>[
-                  DataColumn(label: Text('Customer')),
-                  DataColumn(label: Text('Entry Date')),
-                  DataColumn(label: Text('Description')),
-                  DataColumn(label: Text('Debit'), numeric: true),
-                  DataColumn(label: Text('Credit'), numeric: true),
-                  DataColumn(label: Text('Balance')),
-                  DataColumn(label: Text('Page No')),
-                  DataColumn(label: Text('Action')),
-                ],
-                rows: _buildTimelineRows(context, compact: false),
               ),
             ),
           ),

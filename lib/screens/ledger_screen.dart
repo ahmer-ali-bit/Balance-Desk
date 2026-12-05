@@ -3425,7 +3425,8 @@ class _LedgerViewState extends State<_LedgerView> {
             : 18.0;
 
         return _withMoreEntries(
-          Card(
+          RepaintBoundary(
+            child: Card(
           clipBehavior: Clip.antiAlias,
           child: Padding(
             padding: const EdgeInsets.fromLTRB(8, 8, 8, 12),
@@ -3563,6 +3564,7 @@ class _LedgerViewState extends State<_LedgerView> {
               ),
             ),
           ),
+            ),
           ),
           provider.entries.length,
         );
