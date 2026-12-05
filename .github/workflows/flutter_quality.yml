@@ -45,7 +45,20 @@ jobs:
       - name: Resolve dependencies
         run: flutter pub get
 
-      - name: Build signed macOS release app
+      - name: Build ad-hoc signed macOS debug app
+        run: flutter build macos --debug
+
+      - name: Verify debug signature and Keychain entitlement
+        shell: bash
+        run: |
+          set -euo pipefail
+          APP_PATH="$(find build/macos/Build/Products/Debug -maxdepth 1 -type d -name '*.app' -print -quit)"
+          test -n "$APP_PATH"
+          codesign --verify --deep --strict --verbose=2 "$APP_PATH"
+          codesign -d --entitlements :- "$APP_PATH" > "$RUNNER_TEMP/debug-entitlements.plist" 2>/dev/null
+          /usr/libexec/PlistBuddy -c 'Print :keychain-access-groups' "$RUNNER_TEMP/debug-entitlements.plist" >/dev/null
+
+      - name: Build ad-hoc signed macOS release app
         run: flutter build macos --release
 
       - name: Verify release signature and Keychain entitlement
