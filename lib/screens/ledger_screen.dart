@@ -97,9 +97,10 @@ class _LedgerViewState extends State<_LedgerView> {
   String _lastOpeningBalanceSignature = '';
   final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
   bool _didAutoOpenAddEntry = false;
-  // The ledger DataTable is eager; reveal entries in smaller batches to avoid
-  // expensive full-screen relayouts with long ledgers.
-  static const int _entryPageSize = 40;
+  // DataTable performs intrinsic column sizing across every row. Keep batches
+  // small so wide-window relayouts stay responsive; older entries load on
+  // demand.
+  static const int _entryPageSize = 12;
   int _visibleEntryCount = _entryPageSize;
   List<Entry>? _cachedBalanceEntries;
   bool? _cachedBalanceIsStockLedger;
@@ -3426,7 +3427,7 @@ class _LedgerViewState extends State<_LedgerView> {
 
         return _withMoreEntries(
           Card(
-          clipBehavior: Clip.antiAlias,
+          clipBehavior: Clip.hardEdge,
           child: Padding(
             padding: const EdgeInsets.fromLTRB(8, 8, 8, 12),
             child: ConstrainedBox(
