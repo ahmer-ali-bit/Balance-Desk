@@ -20,6 +20,12 @@
 	<string>$(FLUTTER_BUILD_NAME)</string>
 	<key>CFBundleVersion</key>
 	<string>$(FLUTTER_BUILD_NUMBER)</string>
+	<!-- Impeller's Metal backend produces heavy, spiky full-window rasters on
+	     Intel Macs (measured ~22ms average, ~50ms p90 per scroll frame for the
+	     same UI that Skia rasterizes in ~2ms). The Skia/Metal backend keeps the
+	     desktop app smooth at full-screen sizes, so it is pinned here. -->
+	<key>FLTEnableImpeller</key>
+	<false/>
 	<key>LSMinimumSystemVersion</key>
 	<string>$(MACOSX_DEPLOYMENT_TARGET)</string>
 	<key>NSHumanReadableCopyright</key>
