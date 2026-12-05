@@ -2082,10 +2082,7 @@ class _SnapshotEntriesScreenState extends State<SnapshotEntriesScreen> {
     );
   }
 
-  Widget _buildPremiumMobileTimeline(
-    BuildContext context, {
-    bool independentlyScrollable = false,
-  }) {
+  Widget _buildPremiumMobileTimeline(BuildContext context) {
     final canEdit = _canEdit(context);
     final nodes = <_TimelineNode>[];
     var visibleEntriesAdded = 0;
@@ -2174,10 +2171,8 @@ class _SnapshotEntriesScreenState extends State<SnapshotEntriesScreen> {
     }
 
     return ListView.builder(
-      shrinkWrap: !independentlyScrollable,
-      physics: independentlyScrollable
-          ? null
-          : const NeverScrollableScrollPhysics(),
+      shrinkWrap: true,
+      physics: const NeverScrollableScrollPhysics(),
       itemCount: nodes.length,
       itemBuilder: (context, index) {
         final node = nodes[index];
@@ -2598,21 +2593,6 @@ class _SnapshotEntriesScreenState extends State<SnapshotEntriesScreen> {
   Widget _buildEntryTable(BuildContext context) {
     return LayoutBuilder(
       builder: (BuildContext context, BoxConstraints constraints) {
-        if (PlatformHelper.isDesktop) {
-          // Keep desktop timeline rows in a bounded lazy viewport instead of
-          // asking DataTable to measure every saved snapshot at once.
-          final viewportHeight = (MediaQuery.sizeOf(context).height * 0.58)
-              .clamp(360.0, 640.0)
-              .toDouble();
-          return SizedBox(
-            height: viewportHeight,
-            child: _buildPremiumMobileTimeline(
-              context,
-              independentlyScrollable: true,
-            ),
-          );
-        }
-
         final isCompactTable = constraints.maxWidth < 1100;
         if (isCompactTable) {
           return _buildCompactTimeline(context);
