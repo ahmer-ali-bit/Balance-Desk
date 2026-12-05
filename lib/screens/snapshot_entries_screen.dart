@@ -58,7 +58,8 @@ class _SnapshotEntriesScreenState extends State<SnapshotEntriesScreen> {
   bool _showDailyLogActions = false;
   bool _showDailyOpeningBalance = false;
   static const int _snapshotPageSize = 800;
-  static const int _timelineEntryPageSize = 100;
+  // Desktop timeline DataTable eagerly builds each visible row.
+  static const int _timelineEntryPageSize = 40;
   int _visibleTimelineEntryCount = _timelineEntryPageSize;
   final Set<String> _expandedSnapshots = <String>{};
   String _searchQuery = '';

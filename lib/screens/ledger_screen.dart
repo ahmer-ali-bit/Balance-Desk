@@ -98,7 +98,9 @@ class _LedgerViewState extends State<_LedgerView> {
   String _lastOpeningBalanceSignature = '';
   final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
   bool _didAutoOpenAddEntry = false;
-  static const int _entryPageSize = 100;
+  // The ledger DataTable is eager; reveal entries in smaller batches to avoid
+  // expensive full-screen relayouts with long ledgers.
+  static const int _entryPageSize = 40;
   int _visibleEntryCount = _entryPageSize;
   List<Entry>? _cachedBalanceEntries;
   bool? _cachedBalanceIsStockLedger;
@@ -6098,7 +6100,6 @@ class _CustomerInfoTile extends StatelessWidget {
     final borderRadius = BorderRadius.circular(22);
 
     final resolvedBg = backgroundColor ?? colorScheme.surfaceContainerLowest;
-    final isDesktop = PlatformHelper.isDesktop;
 
     return ConstrainedBox(
       constraints: BoxConstraints(
@@ -6108,24 +6109,14 @@ class _CustomerInfoTile extends StatelessWidget {
       child: ClipRRect(
         borderRadius: borderRadius,
         child: BackdropFilter(
-          // Backdrop blur is expensive when a desktop window is resized or
-          // maximized. Keep the glass treatment on phones, but skip the blur
-          // kernel on desktop where this tile is rendered against a flat card.
-          filter: ImageFilter.blur(
-            sigmaX: isDesktop ? 0 : 10,
-            sigmaY: isDesktop ? 0 : 10,
-          ),
+          filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
           child: Container(
             padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(
-              color: isDesktop
-                  ? (isMetric ? resolvedBg : colorScheme.surfaceContainerLow)
-                  : isMetric
+              color: isMetric
                   ? resolvedBg.withValues(alpha: isLight ? 0.085 : 0.15)
                   : resolvedBg.withValues(alpha: 0.1),
-              gradient: isDesktop
-                  ? null
-                  : isMetric
+              gradient: isMetric
                   ? (isLight
                         ? null
                         : LinearGradient(
@@ -6145,7 +6136,7 @@ class _CustomerInfoTile extends StatelessWidget {
                         colorScheme.surfaceContainerLow.withValues(alpha: 0.1),
                       ],
                     ),
-              boxShadow: isMetric && !isDesktop
+              boxShadow: isMetric
                   ? <BoxShadow>[
                       BoxShadow(
                         color: resolvedBg.withValues(alpha: 0.1),
