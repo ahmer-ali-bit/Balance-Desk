@@ -24,7 +24,23 @@ jobs:
         run: flutter pub get
 
       - name: Analyze (fail on warnings and infos)
-        run: flutter analyze --fatal-infos
+        shell: bash
+        run: |
+          set +e
+          flutter analyze --fatal-infos > flutter-analyze.log 2>&1
+          analyze_status=$?
+          cat flutter-analyze.log
+          if [ "$analyze_status" -ne 0 ]; then
+            python3 - <<'PY'
+          from pathlib import Path
+          lines = Path('flutter-analyze.log').read_text(errors='replace').splitlines()
+          findings = [line for line in lines if any(marker in line for marker in ('error •', 'warning •', 'info •'))]
+          message = chr(10).join(findings[-30:]) or chr(10).join(lines[-30:])
+          message = message.replace('%', '%25').replace(chr(13), '%0D').replace(chr(10), '%0A')
+          print(f'::error title=Flutter analyzer findings::{message[:3500]}')
+          PY
+          fi
+          exit "$analyze_status"
 
       - name: Run tests
         run: flutter test
