@@ -454,6 +454,9 @@ class _AccountAuthGateState extends State<AccountAuthGate> {
   Future<void> _prepareAccount(String userId) async {
     try {
       final workspaceProvider = context.read<WorkspaceProvider>();
+      final linked = context.read<LinkedDevicesProvider>();
+      final ledgerYearProvider = context.read<LedgerYearProvider>();
+      final customerProvider = context.read<CustomerProvider>();
       workspaceProvider.onWorkspaceSwitch = (_) =>
           AppDatabase.instance.switchDatabase();
       final activation = await AccountCloudService().activateForUser(
@@ -461,14 +464,13 @@ class _AccountAuthGateState extends State<AccountAuthGate> {
         workspaceProvider,
       );
       workspaceProvider.setAuthenticatedUser(userId);
-      final linked = context.read<LinkedDevicesProvider>();
       await linked.setActiveWorkspace(
         WorkspaceService.instance.activeWorkspaceId,
       );
       if (activation.switchedWorkspace) {
         LedgerProviderCache.instance.disposeAll();
-        await context.read<LedgerYearProvider>().loadYears();
-        await context.read<CustomerProvider>().loadCustomers();
+        await ledgerYearProvider.loadYears();
+        await customerProvider.loadCustomers();
       }
       if (!mounted || _user?.id != userId) return;
       setState(() {

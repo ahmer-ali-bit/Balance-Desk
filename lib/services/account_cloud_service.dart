@@ -35,7 +35,7 @@ class AccountCloudService {
       // the existing sync provider will retry cloud traffic in the background.
       return const AccountWorkspaceActivation(switchedWorkspace: false);
     }
-    final account = _asMap(
+    var account = _asMap(
       await Supabase.instance.client.rpc('bd_account_get_workspace'),
     );
     if (localOwners.isNotEmpty && !localOwners.contains(userId) && account == null) {
