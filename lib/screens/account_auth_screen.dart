@@ -391,13 +391,27 @@ class _AccountAuthScreenState extends State<AccountAuthScreen> {
   Widget _message(BuildContext context, String text, {required bool isError}) {
     final scheme = Theme.of(context).colorScheme;
     final color = isError ? scheme.error : scheme.primary;
-    return Container(
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.08),
-        borderRadius: BorderRadius.circular(12),
+    // Keep frequently replaced auth feedback in its own paint layer. On macOS,
+    // repainting this paragraph inside the changing form/card layer can leave
+    // stale glyph fragments on screen while async auth state is updating.
+    return RepaintBoundary(
+      child: Container(
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          color: Color.alphaBlend(
+            color.withValues(alpha: 0.08),
+            scheme.surface,
+          ),
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: Text(
+          text,
+          key: ValueKey<String>('auth-feedback:$text'),
+          textDirection: TextDirection.ltr,
+          softWrap: true,
+          style: Theme.of(context).textTheme.bodySmall?.copyWith(color: color),
+        ),
       ),
-      child: Text(text, style: Theme.of(context).textTheme.bodySmall?.copyWith(color: color)),
     );
   }
 }
