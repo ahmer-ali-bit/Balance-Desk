@@ -2,7 +2,7 @@ name: Build macOS DMG
 
 on:
   push:
-    branches: [main, arena/c3ba4f3f-balance-desk]
+    branches: [main, arena/d5f3d8b2-balance-desk]
   workflow_dispatch:
 
 permissions:
