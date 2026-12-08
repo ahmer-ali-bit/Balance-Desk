@@ -12,17 +12,25 @@ class WorkspaceProvider extends ChangeNotifier {
     WorkspaceService? service,
   }) : _service = service ?? WorkspaceService.instance;
 
-  List<Workspace> get workspaces => _service.workspaces;
+  List<Workspace> get workspaces =>
+      _service.workspacesForAccount(_authenticatedUserId);
   Workspace get activeWorkspace => _service.activeWorkspace;
   String get activeWorkspaceId => _service.activeWorkspaceId;
   bool _isSwitching = false;
   bool get isSwitching => _isSwitching;
+  String? _authenticatedUserId;
 
   /// Callback that will be set by the app to handle full database switch.
   Future<void> Function(String workspaceId)? onWorkspaceSwitch;
 
   Future<Workspace> addWorkspace(String name) async {
     final workspace = await _service.addWorkspace(name);
+    _notifyListeners();
+    return workspace;
+  }
+
+  Future<Workspace> addWorkspaceWithId(String workspaceId, String name) async {
+    final workspace = await _service.addWorkspaceWithId(workspaceId, name);
     _notifyListeners();
     return workspace;
   }
@@ -48,7 +56,16 @@ class WorkspaceProvider extends ChangeNotifier {
     return deleted;
   }
 
+  void setAuthenticatedUser(String? userId) {
+    if (_authenticatedUserId == userId) return;
+    _authenticatedUserId = userId;
+    _notifyListeners();
+  }
+
   Future<bool> switchWorkspace(String workspaceId) async {
+    if (!_service.canAccountAccessWorkspace(workspaceId, _authenticatedUserId)) {
+      return false;
+    }
     if (workspaceId == _service.activeWorkspaceId) return true;
     if (_isSwitching) return false;
 

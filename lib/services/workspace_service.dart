@@ -16,8 +16,10 @@ class WorkspaceService {
   static const String _activeWorkspaceIdKey = 'app_active_workspace_id';
   static const String _defaultWorkspaceId = 'default';
   static const String _defaultWorkspaceName = 'Main Workspace';
+  static const String _accountWorkspaceOwnersKey = 'account_workspace_owners';
 
   List<Workspace> _workspaces = [];
+  Map<String, Set<String>> _accountWorkspaceOwners = <String, Set<String>>{};
   String _activeWorkspaceId = _defaultWorkspaceId;
 
   List<Workspace> get workspaces => List<Workspace>.unmodifiable(_workspaces);
@@ -50,6 +52,19 @@ class WorkspaceService {
 
   Future<void> initialize() async {
     final prefs = await SharedPreferences.getInstance();
+    _accountWorkspaceOwners = <String, Set<String>>{};
+    final ownersJson = prefs.getString(_accountWorkspaceOwnersKey);
+    if (ownersJson != null && ownersJson.isNotEmpty) {
+      try {
+        final decoded = jsonDecode(ownersJson) as Map<String, dynamic>;
+        _accountWorkspaceOwners = decoded.map((key, value) => MapEntry(
+          key,
+          (value as List<dynamic>).map((item) => item.toString()).toSet(),
+        ));
+      } catch (_) {
+        _accountWorkspaceOwners = <String, Set<String>>{};
+      }
+    }
 
     // Load workspaces
     final workspacesJson = prefs.getString(_workspacesKey);
@@ -128,6 +143,35 @@ class WorkspaceService {
   bool hasWorkspace(String workspaceId) =>
       _workspaces.any((Workspace w) => w.id == workspaceId);
 
+  List<Workspace> workspacesForAccount(String? userId) {
+    if (userId == null) return workspaces;
+    return List<Workspace>.unmodifiable(_workspaces.where((workspace) {
+      final owners = _accountWorkspaceOwners[workspace.id];
+      return owners == null || owners.isEmpty || owners.contains(userId);
+    }));
+  }
+
+  Set<String> accountOwnersForWorkspace(String workspaceId) =>
+      Set<String>.unmodifiable(_accountWorkspaceOwners[workspaceId] ?? const <String>{});
+
+  bool canAccountAccessWorkspace(String workspaceId, String? userId) {
+    if (userId == null) return true;
+    final owners = _accountWorkspaceOwners[workspaceId];
+    return owners == null || owners.isEmpty || owners.contains(userId);
+  }
+
+  Future<void> bindWorkspaceToAccount(String workspaceId, String userId) async {
+    final owners = _accountWorkspaceOwners.putIfAbsent(workspaceId, () => <String>{});
+    if (!owners.add(userId)) return;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(
+      _accountWorkspaceOwnersKey,
+      jsonEncode(_accountWorkspaceOwners.map(
+        (key, value) => MapEntry(key, value.toList()..sort()),
+      )),
+    );
+  }
+
   Future<void> renameWorkspace(String workspaceId, String newName) async {
     final prefs = await SharedPreferences.getInstance();
     final index = _workspaces.indexWhere((Workspace w) => w.id == workspaceId);
@@ -144,6 +188,7 @@ class WorkspaceService {
 
     final prefs = await SharedPreferences.getInstance();
     _workspaces.removeWhere((Workspace w) => w.id == workspaceId);
+    _accountWorkspaceOwners.remove(workspaceId);
 
     // If active workspace was deleted, switch to default
     if (_activeWorkspaceId == workspaceId) {
@@ -152,6 +197,12 @@ class WorkspaceService {
     }
 
     await _saveWorkspaces(prefs);
+    await prefs.setString(
+      _accountWorkspaceOwnersKey,
+      jsonEncode(_accountWorkspaceOwners.map(
+        (key, value) => MapEntry(key, value.toList()..sort()),
+      )),
+    );
     return true;
   }
 

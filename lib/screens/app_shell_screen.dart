@@ -25,6 +25,7 @@ import 'customer_list_screen.dart';
 import 'linked_devices_screen.dart';
 import 'snapshot_entries_screen.dart';
 import 'summary_screen.dart';
+import 'account_auth_screen.dart';
 import 'backup_restore_screen.dart';
 
 class AppShellScreen extends StatefulWidget {
@@ -340,6 +341,14 @@ class _AppShellScreenState extends State<AppShellScreen> {
         _selectIndex(index);
       },
       tools: <ShellToolEntry>[
+        ShellToolEntry(
+          icon: Icons.account_circle_outlined,
+          label: 'Account',
+          onTap: () => _runDrawerAction(
+            closeDrawerOnAction: closeDrawerOnAction,
+            action: _openAccountPanel,
+          ),
+        ),
         if (canEdit) ShellToolEntry(
           icon: Icons.business_outlined,
           label: 'Company Profile',
@@ -938,6 +947,14 @@ class _AppShellScreenState extends State<AppShellScreen> {
     ScaffoldMessenger.of(
       context,
     ).showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  Future<void> _openAccountPanel() async {
+    if (!mounted) return;
+    await showDialog<void>(
+      context: context,
+      builder: (_) => const AccountSessionPanel(),
+    );
   }
 
   Future<void> _openLinkedDevicesScreen() async {
