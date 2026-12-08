@@ -83,7 +83,7 @@ class _SplashScreenState extends State<SplashScreen>
       // Switch atomically rather than cross-fading two text-heavy screens.
       // The old splash and the new auth form share copy/positions, so fading
       // both routes together creates ghosted text on desktop displays.
-      Navigator.of(context).pushReplacement<void>(
+      Navigator.of(context).pushReplacement<void, void>(
         PageRouteBuilder<void>(
           pageBuilder: (context, animation, secondaryAnimation) => widget.child,
           transitionDuration: Duration.zero,
