@@ -1,6 +1,5 @@
 import 'dart:async';
 import 'dart:math' as math;
-import 'dart:ui';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
@@ -1861,7 +1860,7 @@ class _LedgerViewState extends State<_LedgerView> {
                       ? 'Buy Amount Opening'
                       : 'Debit Opening Balance',
                   icon: Icons.arrow_downward_rounded,
-                  accentColor: isStock ? AppColors.credit : AppColors.debit,
+                  accentColor: isStock ? AppColors.buy : AppColors.debit,
                   readOnly: readOnly,
                   compact: compactForDesktop,
                 );
@@ -1874,7 +1873,7 @@ class _LedgerViewState extends State<_LedgerView> {
                       ? 'Sell Amount Opening'
                       : 'Credit Opening Balance',
                   icon: Icons.arrow_upward_rounded,
-                  accentColor: isStock ? AppColors.debit : AppColors.credit,
+                  accentColor: isStock ? AppColors.sell : AppColors.credit,
                   readOnly: readOnly,
                   compact: compactForDesktop,
                 );
@@ -1885,7 +1884,7 @@ class _LedgerViewState extends State<_LedgerView> {
                   focusNode: _openingBuyBagsFocusNode,
                   label: provider.useWeight ? 'Buy Wt Opening' : 'Buy Opening',
                   icon: Icons.shopping_bag_outlined,
-                  accentColor: isStock ? AppColors.credit : AppColors.debit,
+                  accentColor: AppColors.buy,
                   readOnly: readOnly,
                   compact: compactForDesktop,
                   isWeight: provider.useWeight,
@@ -1899,7 +1898,7 @@ class _LedgerViewState extends State<_LedgerView> {
                       ? 'Sell Wt Opening'
                       : 'Sell Opening',
                   icon: Icons.sell_outlined,
-                  accentColor: isStock ? AppColors.debit : AppColors.credit,
+                  accentColor: AppColors.sell,
                   readOnly: readOnly,
                   compact: compactForDesktop,
                   isWeight: provider.useWeight,
@@ -2064,7 +2063,7 @@ class _LedgerViewState extends State<_LedgerView> {
                             context,
                             label: provider.useWeight ? 'Buy Wt' : 'Buy Qty',
                             value: provider.formatBags(provider.totalBuyBags),
-                            accentColor: AppColors.credit,
+                            accentColor: AppColors.buy,
                           ),
                         ),
                         SizedBox(
@@ -2073,7 +2072,7 @@ class _LedgerViewState extends State<_LedgerView> {
                             context,
                             label: provider.useWeight ? 'Sell Wt' : 'Sell Qty',
                             value: provider.formatBags(provider.totalSellBags),
-                            accentColor: AppColors.debit,
+                            accentColor: AppColors.sell,
                           ),
                         ),
                         SizedBox(
@@ -2084,7 +2083,9 @@ class _LedgerViewState extends State<_LedgerView> {
                             value: provider.formatBags(
                               provider.finalRemainingBags,
                             ),
-                            accentColor: colorScheme.primary,
+                            accentColor: AppColors.remainingColor(
+                              provider.finalRemainingBags,
+                            ),
                           ),
                         ),
                       ],
@@ -2098,7 +2099,7 @@ class _LedgerViewState extends State<_LedgerView> {
                             context,
                             label: 'Buy Amt',
                             value: provider.formatAmount(provider.totalDebit),
-                            accentColor: AppColors.credit,
+                            accentColor: AppColors.buy,
                           ),
                         ),
                         SizedBox(
@@ -2107,7 +2108,7 @@ class _LedgerViewState extends State<_LedgerView> {
                             context,
                             label: 'Sell Amt',
                             value: provider.formatAmount(provider.totalCredit),
-                            accentColor: AppColors.debit,
+                            accentColor: AppColors.sell,
                           ),
                         ),
                         SizedBox(
@@ -2450,7 +2451,9 @@ class _LedgerViewState extends State<_LedgerView> {
                             value: provider.formatBags(
                               provider.finalRemainingBags,
                             ),
-                            accentColor: colorScheme.primary,
+                            accentColor: AppColors.remainingColor(
+                              provider.finalRemainingBags,
+                            ),
                             label: 'Remaining',
                             icon: Icons.inventory_2_outlined,
                           )
@@ -2661,60 +2664,54 @@ class _LedgerViewState extends State<_LedgerView> {
     ];
 
     Widget buildTile(
-      ({String label, String value}) item,
-      bool isMetric, {
+      ({String label, String value}) item, {
       double? maxWidth,
     }) {
-      final isDebit =
-          item.label == 'Total Debit' ||
-          (provider.isStockLedger &&
-              (item.label == 'Buy Amount' ||
-                  item.label == 'Buy' ||
-                  item.label == 'Buy Wt')) ||
-          (!provider.isStockLedger &&
-              (item.label == 'Sell Amount' ||
-                  item.label == 'Sell' ||
-                  item.label == 'Sell Wt'));
-      final isCredit =
-          item.label == 'Total Credit' ||
-          (provider.isStockLedger &&
-              (item.label == 'Sell Amount' ||
-                  item.label == 'Sell' ||
-                  item.label == 'Sell Wt')) ||
-          (!provider.isStockLedger &&
-              (item.label == 'Buy Amount' ||
-                  item.label == 'Buy' ||
-                  item.label == 'Buy Wt'));
-      final isBalance = item.label == 'Balance';
-      final isBags = item.label == 'Remaining';
-
+      final normalizedLabel = item.label.toLowerCase();
+      final isBuy = normalizedLabel.startsWith('buy');
+      final isSell = normalizedLabel.startsWith('sell');
+      final isRemaining =
+          normalizedLabel == 'remaining' || normalizedLabel.startsWith('rem.');
       final displayBalance = provider.isStockLedger
           ? -provider.finalBalance
           : provider.finalBalance;
-      final balanceColor = AppColors.balanceColor(displayBalance);
 
-      final bgColor = isDebit
-          ? AppColors.debit
-          : isCredit
-          ? AppColors.credit
-          : isBags
-          ? colorScheme.primary
-          : isBalance
-          ? (balanceColor == AppColors.debit
-                ? AppColors.debit
-                : (balanceColor == AppColors.credit
-                      ? AppColors.credit
-                      : Colors.grey.shade600))
-          : colorScheme.surface;
+      final Color tone;
+      final Color surface;
+      if (isBuy) {
+        tone = AppColors.buy;
+        surface = AppColors.buySurface;
+      } else if (isSell) {
+        tone = AppColors.sell;
+        surface = AppColors.sellSurface;
+      } else if (isRemaining) {
+        tone = AppColors.remainingColor(provider.finalRemainingBags);
+        surface = AppColors.remainingSurface(provider.finalRemainingBags);
+      } else if (normalizedLabel == 'total debit') {
+        tone = AppColors.debit;
+        surface = AppColors.debitLight;
+      } else if (normalizedLabel == 'total credit') {
+        tone = AppColors.credit;
+        surface = AppColors.creditLight;
+      } else if (normalizedLabel == 'balance') {
+        tone = AppColors.balanceColor(displayBalance);
+        surface = tone == AppColors.neutral
+            ? AppColors.neutralSurface
+            : (displayBalance > 0
+                  ? AppColors.sellSurface
+                  : AppColors.buySurface);
+      } else {
+        tone = colorScheme.onSurface;
+        surface = colorScheme.surfaceContainerLow;
+      }
 
       return _CustomerInfoTile(
         label: item.label,
         value: item.value,
-        backgroundColor: bgColor,
-        labelColor: isMetric ? Colors.white70 : colorScheme.onSurfaceVariant,
-        valueColor: isMetric ? Colors.white : colorScheme.onSurface,
-        borderColor: isMetric ? Colors.transparent : colorScheme.outlineVariant,
-        isMetric: isMetric,
+        backgroundColor: surface,
+        labelColor: tone,
+        valueColor: tone,
+        borderColor: tone.withValues(alpha: 0.22),
         maxWidth: maxWidth,
       );
     }
@@ -2787,7 +2784,7 @@ class _LedgerViewState extends State<_LedgerView> {
           children: [
             for (int i = 0; i < metricItems.length; i++) ...[
               if (i > 0) const SizedBox(width: 12),
-              Expanded(child: buildTile(metricItems[i], true)),
+              Expanded(child: buildTile(metricItems[i])),
             ],
           ],
         ),
@@ -3681,6 +3678,7 @@ class _LedgerViewState extends State<_LedgerView> {
                 ? provider.formatBalance(value.balance)
                 : '',
             balance: value.balance,
+            remainingBags: value.remainingBags,
             remainingBagsLabel: provider.isStockLedger && value.hasValue
                 ? provider.formatBags(value.remainingBags)
                 : '',
@@ -3697,6 +3695,7 @@ class _LedgerViewState extends State<_LedgerView> {
     required Entry entry,
     required String balanceLabel,
     double balance = 0,
+    double remainingBags = 0,
     String remainingBagsLabel = '',
     required bool isOpeningBalanceEntry,
   }) {
@@ -3819,7 +3818,7 @@ class _LedgerViewState extends State<_LedgerView> {
                               value: provider.formatBags(
                                 double.tryParse(entry.buyBags) ?? 0,
                               ),
-                              accentColor: AppColors.credit,
+                              accentColor: AppColors.buy,
                             ),
                           ),
                           SizedBox(
@@ -3832,7 +3831,7 @@ class _LedgerViewState extends State<_LedgerView> {
                               value: provider.formatBags(
                                 double.tryParse(entry.sellBags) ?? 0,
                               ),
-                              accentColor: AppColors.debit,
+                              accentColor: AppColors.sell,
                             ),
                           ),
                           SizedBox(
@@ -3845,7 +3844,9 @@ class _LedgerViewState extends State<_LedgerView> {
                               value: remainingBagsLabel.isEmpty
                                   ? '-'
                                   : remainingBagsLabel,
-                              accentColor: colorScheme.primary,
+                              accentColor: AppColors.remainingColor(
+                                remainingBags,
+                              ),
                             ),
                           ),
                         ],
@@ -3859,7 +3860,7 @@ class _LedgerViewState extends State<_LedgerView> {
                               context,
                               label: 'Buy Amount',
                               value: provider.formatAmount(entry.debit),
-                              accentColor: AppColors.credit,
+                              accentColor: AppColors.buy,
                             ),
                           ),
                           SizedBox(
@@ -3868,7 +3869,7 @@ class _LedgerViewState extends State<_LedgerView> {
                               context,
                               label: 'Sell Amount',
                               value: provider.formatAmount(entry.credit),
-                              accentColor: AppColors.debit,
+                              accentColor: AppColors.sell,
                             ),
                           ),
                           SizedBox(
@@ -3913,8 +3914,8 @@ class _LedgerViewState extends State<_LedgerView> {
                                     double.tryParse(entry.sellBags) ?? 0,
                                   ),
                             accentColor: hasBuy
-                                ? AppColors.credit
-                                : AppColors.debit,
+                                ? AppColors.buy
+                                : AppColors.sell,
                           ),
                         ),
                         SizedBox(
@@ -3927,7 +3928,9 @@ class _LedgerViewState extends State<_LedgerView> {
                             value: remainingBagsLabel.isEmpty
                                 ? '-'
                                 : remainingBagsLabel,
-                            accentColor: colorScheme.primary,
+                            accentColor: AppColors.remainingColor(
+                              remainingBags,
+                            ),
                           ),
                         ),
                       ],
@@ -3944,8 +3947,8 @@ class _LedgerViewState extends State<_LedgerView> {
                                 ? provider.formatAmount(entry.debit)
                                 : provider.formatAmount(entry.credit),
                             accentColor: hasBuy
-                                ? AppColors.credit
-                                : AppColors.debit,
+                                ? AppColors.buy
+                                : AppColors.sell,
                           ),
                         ),
                         SizedBox(
@@ -4127,13 +4130,13 @@ class _LedgerViewState extends State<_LedgerView> {
               label: 'Total Buy',
               value: provider.formatAmount(provider.totalDebit),
               icon: Icons.shopping_cart_outlined,
-              accentColor: AppColors.credit,
+              accentColor: AppColors.buy,
             ),
             (
               label: 'Total Sell',
               value: provider.formatAmount(provider.totalCredit),
               icon: Icons.sell_outlined,
-              accentColor: AppColors.debit,
+              accentColor: AppColors.sell,
             ),
             (
               label: 'Net Balance',
@@ -4468,7 +4471,7 @@ class _LedgerViewState extends State<_LedgerView> {
             Text(
               provider.formatBags(double.tryParse(buyBags) ?? 0),
               style: (rowStyle ?? const TextStyle()).copyWith(
-                color: AppColors.credit,
+                color: AppColors.buy,
               ),
             ),
           ),
@@ -4476,7 +4479,7 @@ class _LedgerViewState extends State<_LedgerView> {
             Text(
               provider.formatAmount(debit),
               style: (rowStyle ?? const TextStyle()).copyWith(
-                color: AppColors.credit,
+                color: AppColors.buy,
               ),
             ),
           ),
@@ -4484,7 +4487,7 @@ class _LedgerViewState extends State<_LedgerView> {
             Text(
               provider.formatBags(double.tryParse(sellBags) ?? 0),
               style: (rowStyle ?? const TextStyle()).copyWith(
-                color: AppColors.debit,
+                color: AppColors.sell,
               ),
             ),
           ),
@@ -4492,7 +4495,7 @@ class _LedgerViewState extends State<_LedgerView> {
             Text(
               provider.formatAmount(credit),
               style: (rowStyle ?? const TextStyle()).copyWith(
-                color: AppColors.debit,
+                color: AppColors.sell,
               ),
             ),
           ),
@@ -4500,9 +4503,7 @@ class _LedgerViewState extends State<_LedgerView> {
             Text(
               remainingBagsLabel,
               style: (rowStyle ?? const TextStyle()).copyWith(
-                color: runningRemainingBags >= 0
-                    ? AppColors.credit
-                    : AppColors.debit,
+                color: AppColors.remainingColor(runningRemainingBags),
               ),
             ),
           ),
@@ -6075,122 +6076,69 @@ class _CustomerInfoTile extends StatelessWidget {
   const _CustomerInfoTile({
     required this.label,
     required this.value,
-    this.backgroundColor,
-    this.labelColor,
-    this.valueColor,
+    required this.backgroundColor,
+    required this.labelColor,
+    required this.valueColor,
     this.borderColor,
-    this.isMetric = false,
     this.maxWidth,
   });
 
   final String label;
   final String value;
-  final Color? backgroundColor;
-  final Color? labelColor;
-  final Color? valueColor;
+  final Color backgroundColor;
+  final Color labelColor;
+  final Color valueColor;
   final Color? borderColor;
-  final bool isMetric;
   final double? maxWidth;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
-    final isLight = colorScheme.brightness == Brightness.light;
-    final borderRadius = BorderRadius.circular(22);
+    final borderRadius = BorderRadius.circular(18);
 
-    final resolvedBg = backgroundColor ?? colorScheme.surfaceContainerLowest;
-
+    // These compact desktop totals are rebuilt during window resizing. Use a
+    // solid semantic surface instead of six BackdropFilter blur layers.
     return ConstrainedBox(
       constraints: BoxConstraints(
         minWidth: 120,
         maxWidth: maxWidth ?? double.infinity,
       ),
-      child: ClipRRect(
-        borderRadius: borderRadius,
-        child: BackdropFilter(
-          filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
-          child: Container(
-            padding: const EdgeInsets.all(14),
-            decoration: BoxDecoration(
-              color: isMetric
-                  ? resolvedBg.withValues(alpha: isLight ? 0.085 : 0.15)
-                  : resolvedBg.withValues(alpha: 0.1),
-              gradient: isMetric
-                  ? (isLight
-                        ? null
-                        : LinearGradient(
-                            begin: Alignment.topLeft,
-                            end: Alignment.bottomRight,
-                            colors: <Color>[
-                              resolvedBg.withValues(alpha: 0.25),
-                              resolvedBg.withValues(alpha: 0.15),
-                              resolvedBg.withValues(alpha: 0.2),
-                            ],
-                          ))
-                  : LinearGradient(
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                      colors: <Color>[
-                        colorScheme.surface.withValues(alpha: 0.2),
-                        colorScheme.surfaceContainerLow.withValues(alpha: 0.1),
-                      ],
-                    ),
-              boxShadow: isMetric
-                  ? <BoxShadow>[
-                      BoxShadow(
-                        color: resolvedBg.withValues(alpha: 0.1),
-                        blurRadius: 15,
-                        offset: const Offset(0, 5),
-                      ),
-                    ]
-                  : null,
-              borderRadius: borderRadius,
-              border: Border.all(
-                color: isMetric
-                    ? resolvedBg.withValues(alpha: isLight ? 0.22 : 0.3)
-                    : borderColor ??
-                          colorScheme.outlineVariant.withValues(alpha: 0.2),
-                width: 1.2,
+      child: Container(
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: backgroundColor,
+          borderRadius: borderRadius,
+          border: Border.all(
+            color: borderColor ?? colorScheme.outlineVariant,
+          ),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            Text(
+              label.toUpperCase(),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: theme.textTheme.labelMedium?.copyWith(
+                color: labelColor,
+                fontSize: 9,
+                letterSpacing: 0.5,
+                fontWeight: FontWeight.w800,
               ),
             ),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: <Widget>[
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: <Widget>[
-                      Text(
-                        label.toUpperCase(),
-                        style: theme.textTheme.labelMedium?.copyWith(
-                          color: isMetric
-                              ? (isLight
-                                    ? resolvedBg
-                                    : Colors.white.withValues(alpha: 0.7))
-                              : labelColor ?? colorScheme.onSurfaceVariant,
-                          fontSize: 9,
-                          letterSpacing: 0.5,
-                          fontWeight: FontWeight.w800,
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        value,
-                        style: theme.textTheme.bodyMedium?.copyWith(
-                          color: isMetric
-                              ? (isLight ? colorScheme.onSurface : Colors.white)
-                              : (valueColor ?? colorScheme.onSurface),
-                          fontWeight: FontWeight.w700,
-                          fontSize: 13,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
+            const SizedBox(height: 4),
+            Text(
+              value,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: valueColor,
+                fontWeight: FontWeight.w700,
+                fontSize: 13,
+              ),
             ),
-          ),
+          ],
         ),
       ),
     );

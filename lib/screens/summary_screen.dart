@@ -835,7 +835,7 @@ class _SummaryScreenState extends State<SummaryScreen> {
                       value: _formatAmount(item.totalDebit),
                       icon: Icons.south_west_rounded,
                       color: item.customer.isStockLedger
-                          ? AppColors.credit
+                          ? AppColors.buy
                           : AppColors.debit,
                     ),
                   ),
@@ -846,7 +846,7 @@ class _SummaryScreenState extends State<SummaryScreen> {
                       value: _formatAmount(item.totalCredit),
                       icon: Icons.north_east_rounded,
                       color: item.customer.isStockLedger
-                          ? AppColors.debit
+                          ? AppColors.sell
                           : AppColors.credit,
                     ),
                   ),
@@ -1290,13 +1290,21 @@ class _SummaryScreenState extends State<SummaryScreen> {
                         DataCell(
                           Text(
                             _formatAmount(item.totalDebit),
-                            style: const TextStyle(color: AppColors.debit),
+                            style: TextStyle(
+                              color: item.customer.isStockLedger
+                                  ? AppColors.buy
+                                  : AppColors.debit,
+                            ),
                           ),
                         ),
                         DataCell(
                           Text(
                             _formatAmount(item.totalCredit),
-                            style: const TextStyle(color: AppColors.credit),
+                            style: TextStyle(
+                              color: item.customer.isStockLedger
+                                  ? AppColors.sell
+                                  : AppColors.credit,
+                            ),
                           ),
                         ),
                         DataCell(
@@ -1451,7 +1459,7 @@ class _SummaryScreenState extends State<SummaryScreen> {
             child: _SummaryStripItem(
               label: isStock ? 'Buy' : 'Debit',
               value: debit,
-              color: isStock ? AppColors.credit : AppColors.debit,
+              color: isStock ? AppColors.buy : AppColors.debit,
             ),
           ),
           _summaryStripDivider(context),
@@ -1459,7 +1467,7 @@ class _SummaryScreenState extends State<SummaryScreen> {
             child: _SummaryStripItem(
               label: isStock ? 'Sell' : 'Credit',
               value: credit,
-              color: isStock ? AppColors.debit : AppColors.credit,
+              color: isStock ? AppColors.sell : AppColors.credit,
             ),
           ),
           _summaryStripDivider(context),

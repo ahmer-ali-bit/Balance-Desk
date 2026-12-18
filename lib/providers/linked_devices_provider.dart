@@ -515,6 +515,9 @@ class LinkedDevicesProvider extends ChangeNotifier with WidgetsBindingObserver {
     if (message.contains('invite_invalid_expired_or_used')) {
       return 'This invite has expired or was already used. Ask the owner for a fresh code.';
     }
+    if (message.contains('account_workspace_cloud_data_protected')) {
+      return 'This workspace is connected to an account. Revoke linked devices individually; account cloud data has been protected.';
+    }
     return message;
   }
 

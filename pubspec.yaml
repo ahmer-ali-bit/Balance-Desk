@@ -33,6 +33,7 @@ dependencies:
   device_info_plus: 12.3.0
   flutter_secure_storage: ^9.2.4
   mobile_scanner: ^7.4.0
+  supabase_flutter: ^2.13.0
 
 dev_dependencies:
   flutter_test:
@@ -83,6 +84,7 @@ msix_config:
   trim_logo: false
   architecture: x64
   capabilities: internetClient
+  protocol_activation: io.supabase.flutter
   output_path: build/windows/msix
   output_name: ledger-pro
 
