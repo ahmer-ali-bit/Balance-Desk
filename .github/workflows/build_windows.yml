@@ -2,8 +2,11 @@ name: Build Windows Installer
 
 on:
   push:
-    branches: [main]
+    branches: [main, arena/d5f3d8b2-balance-desk]
   workflow_dispatch:
+
+permissions:
+  contents: read
 
 jobs:
   build:
@@ -14,18 +17,67 @@ jobs:
 
       - uses: subosito/flutter-action@v2
         with:
-          channel: stable
+          flutter-version: '3.47.9'
           cache: true
 
-      - run: flutter config --enable-windows-desktop
+      - name: Enable Windows desktop support
+        run: flutter config --enable-windows-desktop
 
-      - run: flutter pub get
+      - name: Resolve Flutter dependencies
+        run: flutter pub get
 
-      - run: flutter build windows --release
+      - name: Build Windows release
+        id: compile
+        shell: pwsh
+        run: |
+          flutter build windows --release 2>&1 | Tee-Object -FilePath windows-build.log
+          if ($LASTEXITCODE -ne 0) {
+            $log = Get-Content windows-build.log -Raw
+            $log = $log.Substring([Math]::Max(0, $log.Length - 12000))
+            $log = $log.Replace('%', '%25').Replace("`r", '%0D').Replace("`n", '%0A')
+            Write-Output "::error title=Flutter Windows build output::$log"
+            exit 1
+          }
 
-      - run: flutter pub run msix:create --install-certificate false
-
-      - uses: actions/upload-artifact@v4
+      - name: Upload build diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
         with:
-          name: Ledger-Pro-Windows
+          name: Ledger-Pro-Windows-build-log
+          path: windows-build.log
+          if-no-files-found: ignore
+          retention-days: 7
+
+      - name: Build MSIX installer
+        # msix_config in pubspec.yaml drives display name, icon and identity.
+        # Unsigned package for personal use (sideload after enabling Developer Mode).
+        run: dart run msix:create --install-certificate false
+
+      - name: Build portable ZIP
+        shell: pwsh
+        run: |
+          $releaseDir = "build/windows/x64/runner/Release"
+          if (-not (Test-Path $releaseDir)) {
+            $releaseDir = "build/windows/runner/Release"
+          }
+          if (-not (Test-Path $releaseDir)) {
+            Write-Output "::error title=Windows release output not found::Looked in build/windows/x64/runner/Release and build/windows/runner/Release"
+            exit 1
+          }
+          Compress-Archive -Path "$releaseDir/*" -DestinationPath "build/windows/ledger-pro-windows-portable.zip" -Force
+
+      - name: Upload MSIX installer
+        uses: actions/upload-artifact@v4
+        with:
+          name: Ledger-Pro-Windows-MSIX
           path: build/windows/msix/*.msix
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Upload portable ZIP
+        uses: actions/upload-artifact@v4
+        with:
+          name: Ledger-Pro-Windows-Portable
+          path: build/windows/ledger-pro-windows-portable.zip
+          if-no-files-found: error
+          retention-days: 14
