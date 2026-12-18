@@ -37,5 +37,9 @@
 	<string>MainMenu</string>
 	<key>NSPrincipalClass</key>
 	<string>NSApplication</string>
+	<!-- Skia renders fullscreen ledger scrolling far smoother than Impeller
+	     on macOS (measured ~2ms vs ~22-50ms raster time). -->
+	<key>FLTEnableImpeller</key>
+	<false/>
 </dict>
 </plist>

@@ -43,9 +43,7 @@ class ShopDesktopApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const AppRoot(
-      child: _ThemedMaterialApp(),
-    );
+    return const AppRoot(child: _ThemedMaterialApp());
   }
 }
 

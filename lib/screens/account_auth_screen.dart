@@ -719,6 +719,31 @@ class _AccountSessionPanelState extends State<AccountSessionPanel> {
   }
 
   Future<void> _signOut() async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (BuildContext dialogContext) => AlertDialog(
+        icon: Icon(
+          Icons.logout_rounded,
+          color: Theme.of(dialogContext).colorScheme.primary,
+        ),
+        title: const Text('Sign out of your account?'),
+        content: const Text(
+          'Cloud sync will pause until you sign in again. Your ledger stays '
+          'saved on this device.',
+        ),
+        actions: <Widget>[
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: const Text('Sign out'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
     Navigator.of(context).pop();
     await Supabase.instance.client.auth.signOut();
   }
