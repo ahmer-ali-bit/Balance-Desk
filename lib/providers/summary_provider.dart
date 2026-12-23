@@ -137,11 +137,18 @@ class SummaryProvider extends ChangeNotifier {
             const SnapshotOpeningBalance(debit: 0, credit: 0);
       }
 
+      final savedAt = DateTime.now().toIso8601String();
+      final result = await _database.computeSnapshotPeriodTotals(
+        startDate: latestSnapshot?.savedAt,
+        endDate: savedAt,
+        startingBalance: startingBalance,
+      );
+
       await _database.addSummarySnapshot(
-        savedAt: DateTime.now().toIso8601String(),
-        overallDebit: overallDebit + startingBalance.debit,
-        overallCredit: overallCredit + startingBalance.credit,
-        customerCount: _customerSummaries.length,
+        savedAt: savedAt,
+        overallDebit: result.totals.debit,
+        overallCredit: result.totals.credit,
+        customerCount: result.customerCount,
       );
       await loadSummary();
       return true;

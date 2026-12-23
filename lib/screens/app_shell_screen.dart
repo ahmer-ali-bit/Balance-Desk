@@ -138,15 +138,12 @@ class _AppShellScreenState extends State<AppShellScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final content = AnimatedSwitcher(
-      duration: const Duration(milliseconds: 220),
-      layoutBuilder: (Widget? currentChild, List<Widget> previousChildren) =>
-          Stack(
-            alignment: Alignment.topCenter,
-            children: <Widget>[...previousChildren, ?currentChild],
-          ),
-      child: _buildActivePage(),
-    );
+    // The active page stack lives in its own repaint layer so that scrolling
+    // or rebuilding a screen never forces the emerald rail, the masthead and
+    // the gradient backdrop to repaint with it. Screen switching is a plain
+    // index change on the cached IndexedStack, so no transition wrapper is
+    // needed (the previous AnimatedSwitcher never animated same-type pages).
+    final content = RepaintBoundary(child: _buildActivePage());
 
     final width = MediaQuery.sizeOf(context).width;
     final useDesktopLayout =

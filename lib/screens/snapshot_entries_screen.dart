@@ -1090,23 +1090,16 @@ class _SnapshotEntriesScreenState extends State<SnapshotEntriesScreen> {
     return const SnapshotOpeningBalance(debit: 0, credit: 0);
   }
 
-  _SnapshotTotals _buildSnapshotTotals({
+  SnapshotTotals _buildSnapshotTotals({
     required Iterable<_SnapshotEntry> entries,
     required SnapshotOpeningBalance startingBalance,
   }) {
-    return _SnapshotTotals(
-      debit:
-          startingBalance.debit +
-          entries.fold<double>(
-            0,
-            (double sum, _SnapshotEntry entry) => sum + entry.debit,
-          ),
-      credit:
-          startingBalance.credit +
-          entries.fold<double>(
-            0,
-            (double sum, _SnapshotEntry entry) => sum + entry.credit,
-          ),
+    return computeSnapshotTotals(
+      startingBalance: startingBalance,
+      entries: entries.map(
+        (_SnapshotEntry entry) =>
+            (debit: entry.debit, credit: entry.credit),
+      ),
     );
   }
 
@@ -2618,14 +2611,40 @@ class _SnapshotEntriesScreenState extends State<SnapshotEntriesScreen> {
                   Theme.of(context).colorScheme.surfaceContainerLow,
                 ),
                 columns: const <DataColumn>[
-                  DataColumn(label: Text('Customer')),
-                  DataColumn(label: Text('Entry Date')),
-                  DataColumn(label: Text('Description')),
-                  DataColumn(label: Text('Debit'), numeric: true),
-                  DataColumn(label: Text('Credit'), numeric: true),
-                  DataColumn(label: Text('Balance')),
-                  DataColumn(label: Text('Page No')),
-                  DataColumn(label: Text('Action')),
+                  DataColumn(
+                    columnWidth: FractionColumnWidth(0.15),
+                    label: Text('Customer'),
+                  ),
+                  DataColumn(
+                    columnWidth: FractionColumnWidth(0.12),
+                    label: Text('Entry Date'),
+                  ),
+                  DataColumn(
+                    columnWidth: FractionColumnWidth(0.22),
+                    label: Text('Description'),
+                  ),
+                  DataColumn(
+                    columnWidth: FractionColumnWidth(0.11),
+                    label: Text('Debit'),
+                    numeric: true,
+                  ),
+                  DataColumn(
+                    columnWidth: FractionColumnWidth(0.11),
+                    label: Text('Credit'),
+                    numeric: true,
+                  ),
+                  DataColumn(
+                    columnWidth: FractionColumnWidth(0.12),
+                    label: Text('Balance'),
+                  ),
+                  DataColumn(
+                    columnWidth: FractionColumnWidth(0.09),
+                    label: Text('Page No'),
+                  ),
+                  DataColumn(
+                    columnWidth: FractionColumnWidth(0.08),
+                    label: Text('Action'),
+                  ),
                 ],
                 rows: _buildTimelineRows(context, compact: false),
               ),
@@ -2944,17 +2963,13 @@ class _SnapshotEntriesScreenState extends State<SnapshotEntriesScreen> {
         DataCell(Text('Starting amount', style: rowStyle)),
         DataCell(
           Text(
-            _formatEntryAmount(
-              openingBalance.credit,
-            ), // Sell Amount in Debit column
+            _formatEntryAmount(openingBalance.debit),
             style: rowStyle?.copyWith(color: AppColors.debit),
           ),
         ),
         DataCell(
           Text(
-            _formatEntryAmount(
-              openingBalance.debit,
-            ), // Buy Amount in Credit column
+            _formatEntryAmount(openingBalance.credit),
             style: rowStyle?.copyWith(color: AppColors.credit),
           ),
         ),
@@ -3203,13 +3218,6 @@ class _SnapshotEntry {
     );
   }
 
-  double get debit => isStockLedger ? entry.credit : entry.debit;
-  double get credit => isStockLedger ? entry.debit : entry.credit;
-}
-
-class _SnapshotTotals {
-  const _SnapshotTotals({required this.debit, required this.credit});
-
-  final double debit;
-  final double credit;
+  double get debit => entry.debitSide(isStockLedger: isStockLedger);
+  double get credit => entry.creditSide(isStockLedger: isStockLedger);
 }

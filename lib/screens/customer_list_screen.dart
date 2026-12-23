@@ -452,25 +452,16 @@ class _CustomerListScreenState extends State<CustomerListScreen> {
     final visibleCount = customers.length < _visibleCustomerCount
         ? customers.length
         : _visibleCustomerCount;
-    return Column(
-      children: <Widget>[
-        for (var index = 0; index < visibleCount; index++) ...[
-          Padding(
-            padding: EdgeInsets.only(
-              bottom: index == visibleCount - 1 ? 12 : 10,
-            ),
-            child: MobilePremiumCustomerCard(
-              name: customers[index].name,
-              ledgerPageNo: _pageNoFor(customers[index]),
-              isStockLedger: customers[index].isStockLedger,
-              onTap: () => _openLedger(customers[index]),
-              onDelete: () => _confirmDelete(customers[index]),
-              canEdit: canEdit,
-            ),
-          ),
-        ],
-        if (visibleCount < customers.length)
-          Padding(
+    final bool hasMore = visibleCount < customers.length;
+    // Lazy builder instead of an eager Column so off-screen cards are not
+    // materialised up front when a workspace holds many customers.
+    return ListView.builder(
+      shrinkWrap: true,
+      physics: const NeverScrollableScrollPhysics(),
+      itemCount: visibleCount + (hasMore ? 1 : 0),
+      itemBuilder: (BuildContext context, int index) {
+        if (index >= visibleCount) {
+          return Padding(
             padding: const EdgeInsets.only(bottom: 12),
             child: OutlinedButton.icon(
               onPressed: () => setState(() {
@@ -481,8 +472,23 @@ class _CustomerListScreenState extends State<CustomerListScreen> {
                 'Show ${customers.length - visibleCount < _customerPageSize ? customers.length - visibleCount : _customerPageSize} more customers',
               ),
             ),
+          );
+        }
+        final customer = customers[index];
+        return Padding(
+          padding: EdgeInsets.only(
+            bottom: index == visibleCount - 1 ? 12 : 10,
           ),
-      ],
+          child: MobilePremiumCustomerCard(
+            name: customer.name,
+            ledgerPageNo: _pageNoFor(customer),
+            isStockLedger: customer.isStockLedger,
+            onTap: () => _openLedger(customer),
+            onDelete: () => _confirmDelete(customer),
+            canEdit: canEdit,
+          ),
+        );
+      },
     );
   }
 
@@ -716,6 +722,7 @@ class _CustomerListScreenState extends State<CustomerListScreen> {
                       ),
                       columns: <DataColumn>[
                         DataColumn(
+                          columnWidth: const FractionColumnWidth(0.40),
                           label: Padding(
                             padding: EdgeInsets.only(
                               left: isCompactTable ? 0 : 12,
@@ -723,9 +730,16 @@ class _CustomerListScreenState extends State<CustomerListScreen> {
                             child: Text('Customer'),
                           ),
                         ),
-                        const DataColumn(label: Text('Ledger Page')),
-                        const DataColumn(label: Text('Open Ledger')),
+                        const DataColumn(
+                          columnWidth: FractionColumnWidth(0.18),
+                          label: Text('Ledger Page'),
+                        ),
+                        const DataColumn(
+                          columnWidth: FractionColumnWidth(0.22),
+                          label: Text('Open Ledger'),
+                        ),
                         DataColumn(
+                          columnWidth: const FractionColumnWidth(0.20),
                           label: Padding(
                             padding: EdgeInsets.only(
                               right: isCompactTable ? 0 : 12,
@@ -893,6 +907,9 @@ class _CustomerListScreenState extends State<CustomerListScreen> {
     required List<Customer> customers,
     required bool embedInParentScroll,
   }) {
+    // Resolve the permission flag once instead of once per row, so a long list
+    // does not register an inherited dependency for every visible card.
+    final bool canEdit = _canEdit(context);
     return ListView.separated(
       controller: embedInParentScroll ? null : _tableVerticalController,
       keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
@@ -909,7 +926,7 @@ class _CustomerListScreenState extends State<CustomerListScreen> {
           ledgerPageNo: _pageNoFor(customer),
           onTap: () => _openLedger(customer),
           onDelete: () => _confirmDelete(customer),
-          canEdit: _canEdit(context),
+          canEdit: canEdit,
         );
       },
       separatorBuilder: (_, _) => const SizedBox(height: 10),

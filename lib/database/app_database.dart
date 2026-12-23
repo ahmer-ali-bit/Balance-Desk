@@ -18,7 +18,9 @@ import 'package:sqflite_common_ffi/sqflite_ffi.dart'
     show databaseFactoryFfi, sqfliteFfiInit;
 import 'package:flutter/foundation.dart';
 
+import '../models/entry.dart';
 import '../models/snapshot_opening_balance.dart';
+import '../models/summary_snapshot.dart';
 import '../services/workspace_service.dart';
 
 /// Raised by the database boundary when a linked device has read-only access.
@@ -1320,20 +1322,78 @@ class DatabaseHelper {
     );
   }
 
+  /// Computes one snapshot period's debit/credit totals with the shared Daily
+  /// Log calculation ([computeSnapshotTotals]).
+  ///
+  /// [startDate] is exclusive and [endDate] inclusive, both compared against the
+  /// entry `createdAt` timestamp — the Daily Log's snapshot-period date policy.
+  /// [startingBalance] is the ledger opening balance for the first snapshot or
+  /// the previous snapshot's closing balance for later snapshots.
+  ///
+  /// Entries are read through [getEntriesWithCustomerRangePaged], so the ledger
+  /// year and Daily Log visibility filters are applied exactly as the Daily Log
+  /// displays them, and stock-ledger entries use the displayed side mapping.
+  Future<({SnapshotTotals totals, int customerCount})>
+  computeSnapshotPeriodTotals({
+    String? startDate,
+    required String endDate,
+    required SnapshotOpeningBalance startingBalance,
+  }) async {
+    const pageSize = 800;
+    var offset = 0;
+    final sides = <({double debit, double credit})>[];
+    final customerIds = <int>{};
+
+    while (true) {
+      final rows = await getEntriesWithCustomerRangePaged(
+        startDate: startDate,
+        endDate: endDate,
+        limit: pageSize,
+        offset: offset,
+      );
+      for (final row in rows) {
+        final entry = Entry.fromMap(row);
+        final isStockLedger = (row['isStockLedger'] as int?) == 1;
+        sides.add((
+          debit: entry.debitSide(isStockLedger: isStockLedger),
+          credit: entry.creditSide(isStockLedger: isStockLedger),
+        ));
+        customerIds.add(entry.customerId);
+      }
+      if (rows.length < pageSize) break;
+      offset += pageSize;
+      await Future<void>.delayed(Duration.zero);
+    }
+
+    return (
+      totals: computeSnapshotTotals(
+        startingBalance: startingBalance,
+        entries: sides,
+      ),
+      customerCount: customerIds.length,
+    );
+  }
+
   Future<void> recalculateAllSnapshots({
     SnapshotOpeningBalance? startingBalanceOverride,
   }) async {
     final snapshotRows = await getSummarySnapshots();
     final snapshots = List<Map<String, Object?>>.from(snapshotRows);
     snapshots.sort((a, b) {
-      final savedAtA = a['savedAt'] as String;
-      final savedAtB = b['savedAt'] as String;
-      return savedAtA.compareTo(savedAtB);
+      final savedAtComparison = (a['savedAt'] as String).compareTo(
+        b['savedAt'] as String,
+      );
+      if (savedAtComparison != 0) {
+        return savedAtComparison;
+      }
+      return ((a['id'] as int?) ?? 0).compareTo((b['id'] as int?) ?? 0);
     });
 
     final openingBalance =
         startingBalanceOverride ?? await getSnapshotOpeningBalance();
 
+    // The chronologically first snapshot carries the ledger opening balance;
+    // every later snapshot carries only the previous snapshot's closing balance.
     String? previousSavedAt;
     SnapshotOpeningBalance currentStartingBalance =
         openingBalance ?? const SnapshotOpeningBalance(debit: 0, credit: 0);
@@ -1343,39 +1403,20 @@ class DatabaseHelper {
       final savedAt = snapshot['savedAt'] as String;
       if (snapshotId == null) continue;
 
-      const pageSize = 800;
-      var offset = 0;
-      var debitSum = currentStartingBalance.debit;
-      var creditSum = currentStartingBalance.credit;
-      final customerIds = <int>{};
-
-      while (true) {
-        final entries = await getEntriesWithCustomerRangePaged(
-          startDate: previousSavedAt,
-          endDate: savedAt,
-          limit: pageSize,
-          offset: offset,
-        );
-        for (final entryRow in entries) {
-          debitSum += (entryRow['debit'] as num?)?.toDouble() ?? 0.0;
-          creditSum += (entryRow['credit'] as num?)?.toDouble() ?? 0.0;
-          final customerId = entryRow['customerId'] as int?;
-          if (customerId != null) customerIds.add(customerId);
-        }
-        if (entries.length < pageSize) break;
-        offset += pageSize;
-        await Future<void>.delayed(Duration.zero);
-      }
+      final result = await computeSnapshotPeriodTotals(
+        startDate: previousSavedAt,
+        endDate: savedAt,
+        startingBalance: currentStartingBalance,
+      );
 
       await updateSummarySnapshotTotals(
         id: snapshotId,
-        overallDebit: debitSum,
-        overallCredit: creditSum,
-        customerCount: customerIds.length,
+        overallDebit: result.totals.debit,
+        overallCredit: result.totals.credit,
+        customerCount: result.customerCount,
       );
 
-      final finalBalance = debitSum - creditSum;
-      currentStartingBalance = _balanceToOpeningBalance(finalBalance);
+      currentStartingBalance = result.totals.carryForward;
       previousSavedAt = savedAt;
     }
   }
@@ -2733,6 +2774,19 @@ class AppDatabase {
       entryId: entryId,
       savedAt: savedAt,
       dailyLogPageNo: dailyLogPageNo,
+    );
+  }
+
+  Future<({SnapshotTotals totals, int customerCount})>
+  computeSnapshotPeriodTotals({
+    String? startDate,
+    required String endDate,
+    required SnapshotOpeningBalance startingBalance,
+  }) {
+    return _helper.computeSnapshotPeriodTotals(
+      startDate: startDate,
+      endDate: endDate,
+      startingBalance: startingBalance,
     );
   }
 

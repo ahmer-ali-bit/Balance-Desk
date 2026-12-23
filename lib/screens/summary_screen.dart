@@ -1259,11 +1259,26 @@ class _SummaryScreenState extends State<SummaryScreen> {
                   Theme.of(context).colorScheme.surfaceContainerHighest,
                 ),
                 columns: const <DataColumn>[
-                  DataColumn(label: Text('Customer')),
-                  DataColumn(label: Text('Page No')),
-                  DataColumn(label: Text('Total Debit'), numeric: true),
-                  DataColumn(label: Text('Total Credit'), numeric: true),
                   DataColumn(
+                    columnWidth: FractionColumnWidth(0.28),
+                    label: Text('Customer'),
+                  ),
+                  DataColumn(
+                    columnWidth: FractionColumnWidth(0.14),
+                    label: Text('Page No'),
+                  ),
+                  DataColumn(
+                    columnWidth: FractionColumnWidth(0.19),
+                    label: Text('Total Debit'),
+                    numeric: true,
+                  ),
+                  DataColumn(
+                    columnWidth: FractionColumnWidth(0.19),
+                    label: Text('Total Credit'),
+                    numeric: true,
+                  ),
+                  DataColumn(
+                    columnWidth: FractionColumnWidth(0.20),
                     label: Padding(
                       padding: EdgeInsets.only(left: 32),
                       child: Text('Balance'),
@@ -1522,17 +1537,47 @@ class _SummaryScreenState extends State<SummaryScreen> {
   }
 
   List<_CustomerSummary> _filteredCustomers() {
-    final query = _searchQuery.trim().toLowerCase();
-    if (query.isEmpty) {
+    final raw = _searchQuery.trim();
+    if (raw.isEmpty) {
       return _summaryData.customers;
     }
+
+    // Page-number search: match the page number exactly, digit for digit.
+    // No partial pageNo matching and no name fallback, so typing a page
+    // number never pops up unrelated "suggestion" rows.
+    final pageQuery = _asPageNumberQuery(raw);
+    if (pageQuery != null) {
+      return _summaryData.customers
+          .where(
+            (_CustomerSummary item) => item.pageNo.trim() == pageQuery,
+          )
+          .toList(growable: false);
+    }
+
+    final query = raw.toLowerCase();
     return _summaryData.customers
         .where(
           (_CustomerSummary item) =>
-              item.customer.name.trim().toLowerCase().contains(query) ||
-              item.pageNo.toLowerCase().contains(query),
+              item.customer.name.trim().toLowerCase().contains(query),
         )
         .toList(growable: false);
+  }
+
+  /// Returns the digit-only page number when [raw] is a page-number search,
+  /// or null when the query should be treated as a customer-name search.
+  ///
+  /// A leading `#` is tolerated so both `12` and `#12` resolve to page 12.
+  String? _asPageNumberQuery(String raw) {
+    final normalized = raw.startsWith('#') ? raw.substring(1).trim() : raw;
+    if (normalized.isEmpty) {
+      return null;
+    }
+    for (final int rune in normalized.runes) {
+      if (rune < 0x30 || rune > 0x39) {
+        return null;
+      }
+    }
+    return normalized;
   }
 }
 

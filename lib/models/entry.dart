@@ -72,4 +72,19 @@ class Entry {
       'showInDailyLog': showInDailyLog ? 1 : 0,
     };
   }
+
+  /// Amount this entry contributes to the accounting debit side.
+  ///
+  /// Stock ledgers store buy amounts in [debit] and sell amounts in [credit],
+  /// but the Daily Log displays stock-ledger entries on the opposite sides
+  /// (raw credit on the debit side and vice versa). Snapshot totals must match
+  /// that display, so this is the single source of truth for the mapping.
+  double debitSide({required bool isStockLedger}) =>
+      isStockLedger ? credit : debit;
+
+  /// Amount this entry contributes to the accounting credit side.
+  ///
+  /// See [debitSide] for the stock-ledger mapping this mirrors.
+  double creditSide({required bool isStockLedger}) =>
+      isStockLedger ? debit : credit;
 }

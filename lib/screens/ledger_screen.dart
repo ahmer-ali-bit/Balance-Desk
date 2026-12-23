@@ -2613,6 +2613,13 @@ class _LedgerViewState extends State<_LedgerView> {
     final colorScheme = theme.colorScheme;
     final customer = provider.customer;
 
+    // The provider aggregates fold over every entry; resolve them once per
+    // build so the stat tiles don't re-scan the whole ledger repeatedly.
+    final displayBalance = provider.isStockLedger
+        ? -provider.finalBalance
+        : provider.finalBalance;
+    final finalRemainingBags = provider.finalRemainingBags;
+
     final metricItems = <({String label, String value})>[
       if (provider.isStockLedger) ...[
         (
@@ -2633,15 +2640,11 @@ class _LedgerViewState extends State<_LedgerView> {
         ),
         (
           label: provider.useWeight ? 'Rem. Wt' : 'Remaining',
-          value: provider.formatBags(provider.finalRemainingBags),
+          value: provider.formatBags(finalRemainingBags),
         ),
         (
           label: 'Balance',
-          value: provider.formatBalance(
-            provider.isStockLedger
-                ? -provider.finalBalance
-                : provider.finalBalance,
-          ),
+          value: provider.formatBalance(displayBalance),
         ),
       ] else ...[
         (
@@ -2654,11 +2657,7 @@ class _LedgerViewState extends State<_LedgerView> {
         ),
         (
           label: 'Balance',
-          value: provider.formatBalance(
-            provider.isStockLedger
-                ? -provider.finalBalance
-                : provider.finalBalance,
-          ),
+          value: provider.formatBalance(displayBalance),
         ),
       ],
     ];
@@ -2672,9 +2671,6 @@ class _LedgerViewState extends State<_LedgerView> {
       final isSell = normalizedLabel.startsWith('sell');
       final isRemaining =
           normalizedLabel == 'remaining' || normalizedLabel.startsWith('rem.');
-      final displayBalance = provider.isStockLedger
-          ? -provider.finalBalance
-          : provider.finalBalance;
 
       final Color tone;
       final Color surface;
@@ -2685,8 +2681,8 @@ class _LedgerViewState extends State<_LedgerView> {
         tone = AppColors.sell;
         surface = AppColors.sellSurface;
       } else if (isRemaining) {
-        tone = AppColors.remainingColor(provider.finalRemainingBags);
-        surface = AppColors.remainingSurface(provider.finalRemainingBags);
+        tone = AppColors.remainingColor(finalRemainingBags);
+        surface = AppColors.remainingSurface(finalRemainingBags);
       } else if (normalizedLabel == 'total debit') {
         tone = AppColors.debit;
         surface = AppColors.debitLight;
@@ -3036,15 +3032,20 @@ class _LedgerViewState extends State<_LedgerView> {
                 24.0 +
                 MediaQuery.viewInsetsOf(context).bottom +
                 (hasFab ? 84.0 : 0.0);
+            final Widget headerChild = isCompact
+                ? _buildMobileLedgerOverview(context, provider)
+                : isDesktop
+                ? _buildDesktopLedgerHeader(context, provider)
+                : _buildCustomerInfoCard(context, provider);
+            final Widget bodyChild = _buildLedgerBody(
+              context: context,
+              provider: provider,
+              compactLayout: useCardLayout,
+            );
             final pageContent = Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
-                if (isCompact)
-                  _buildMobileLedgerOverview(context, provider)
-                else if (isDesktop)
-                  _buildDesktopLedgerHeader(context, provider)
-                else
-                  _buildCustomerInfoCard(context, provider),
+                headerChild,
 
                 if (!isCompact && !isDesktop) ...<Widget>[
                   const SizedBox(height: 12),
@@ -3058,11 +3059,7 @@ class _LedgerViewState extends State<_LedgerView> {
                   isCompact: isCompact,
                 ),
                 const SizedBox(height: 12),
-                _buildLedgerBody(
-                  context: context,
-                  provider: provider,
-                  compactLayout: useCardLayout,
-                ),
+                bodyChild,
               ],
             );
 
@@ -3425,7 +3422,11 @@ class _LedgerViewState extends State<_LedgerView> {
             : 18.0;
 
         return _withMoreEntries(
-          Card(
+          // Isolate the large, frequently repainted table into its own layer so
+          // scrolling and unrelated page rebuilds don't rasterise the whole
+          // ledger page each frame.
+          RepaintBoundary(
+            child: Card(
           clipBehavior: Clip.antiAlias,
           child: Padding(
             padding: const EdgeInsets.fromLTRB(8, 8, 8, 12),
@@ -3441,21 +3442,28 @@ class _LedgerViewState extends State<_LedgerView> {
                 headingRowColor: WidgetStatePropertyAll(
                   Theme.of(context).colorScheme.surfaceContainerLow,
                 ),
+                // Explicit FractionColumnWidth avoids DataTable's default
+                // IntrinsicColumnWidth, which measures every cell with
+                // getMaxIntrinsicWidth on each layout pass (O(rows * cols)
+                // text layouts) and causes frame drops on long ledgers.
                 columns: provider.isStockLedger
                     ? <DataColumn>[
                         const DataColumn(
+                          columnWidth: FractionColumnWidth(0.12),
                           label: FittedBox(
                             fit: BoxFit.scaleDown,
                             child: Text('Entry Date'),
                           ),
                         ),
                         const DataColumn(
+                          columnWidth: FractionColumnWidth(0.12),
                           label: FittedBox(
                             fit: BoxFit.scaleDown,
                             child: Text('Page No'),
                           ),
                         ),
                         DataColumn(
+                          columnWidth: const FractionColumnWidth(0.10),
                           label: FittedBox(
                             fit: BoxFit.scaleDown,
                             child: Text(
@@ -3465,6 +3473,7 @@ class _LedgerViewState extends State<_LedgerView> {
                           numeric: true,
                         ),
                         const DataColumn(
+                          columnWidth: FractionColumnWidth(0.12),
                           label: FittedBox(
                             fit: BoxFit.scaleDown,
                             child: Text('Buy Amount'),
@@ -3472,6 +3481,7 @@ class _LedgerViewState extends State<_LedgerView> {
                           numeric: true,
                         ),
                         DataColumn(
+                          columnWidth: const FractionColumnWidth(0.10),
                           label: FittedBox(
                             fit: BoxFit.scaleDown,
                             child: Text(
@@ -3481,6 +3491,7 @@ class _LedgerViewState extends State<_LedgerView> {
                           numeric: true,
                         ),
                         const DataColumn(
+                          columnWidth: FractionColumnWidth(0.12),
                           label: FittedBox(
                             fit: BoxFit.scaleDown,
                             child: Text('Sell Amount'),
@@ -3488,6 +3499,7 @@ class _LedgerViewState extends State<_LedgerView> {
                           numeric: true,
                         ),
                         DataColumn(
+                          columnWidth: const FractionColumnWidth(0.11),
                           label: FittedBox(
                             fit: BoxFit.scaleDown,
                             child: Text(
@@ -3497,12 +3509,14 @@ class _LedgerViewState extends State<_LedgerView> {
                           numeric: true,
                         ),
                         const DataColumn(
+                          columnWidth: FractionColumnWidth(0.13),
                           label: FittedBox(
                             fit: BoxFit.scaleDown,
                             child: Text('Balance'),
                           ),
                         ),
                         const DataColumn(
+                          columnWidth: FractionColumnWidth(0.08),
                           label: FittedBox(
                             fit: BoxFit.scaleDown,
                             child: Text('Actions'),
@@ -3511,24 +3525,28 @@ class _LedgerViewState extends State<_LedgerView> {
                       ]
                     : const <DataColumn>[
                         DataColumn(
+                          columnWidth: FractionColumnWidth(0.13),
                           label: FittedBox(
                             fit: BoxFit.scaleDown,
                             child: Text('Entry Date'),
                           ),
                         ),
                         DataColumn(
+                          columnWidth: FractionColumnWidth(0.14),
                           label: FittedBox(
                             fit: BoxFit.scaleDown,
                             child: Text('Page No'),
                           ),
                         ),
                         DataColumn(
+                          columnWidth: FractionColumnWidth(0.30),
                           label: FittedBox(
                             fit: BoxFit.scaleDown,
                             child: Text('Description'),
                           ),
                         ),
                         DataColumn(
+                          columnWidth: FractionColumnWidth(0.11),
                           label: FittedBox(
                             fit: BoxFit.scaleDown,
                             child: Text('Debit'),
@@ -3536,6 +3554,7 @@ class _LedgerViewState extends State<_LedgerView> {
                           numeric: true,
                         ),
                         DataColumn(
+                          columnWidth: FractionColumnWidth(0.11),
                           label: FittedBox(
                             fit: BoxFit.scaleDown,
                             child: Text('Credit'),
@@ -3543,12 +3562,14 @@ class _LedgerViewState extends State<_LedgerView> {
                           numeric: true,
                         ),
                         DataColumn(
+                          columnWidth: FractionColumnWidth(0.13),
                           label: FittedBox(
                             fit: BoxFit.scaleDown,
                             child: Text('Balance'),
                           ),
                         ),
                         DataColumn(
+                          columnWidth: FractionColumnWidth(0.08),
                           label: FittedBox(
                             fit: BoxFit.scaleDown,
                             child: Text('Actions'),
@@ -3563,6 +3584,7 @@ class _LedgerViewState extends State<_LedgerView> {
               ),
             ),
           ),
+            ),
           ),
           provider.entries.length,
         );
@@ -4410,7 +4432,12 @@ class _LedgerViewState extends State<_LedgerView> {
     required bool compact,
     required int maxRows,
   }) {
-    final colorScheme = Theme.of(context).colorScheme;
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    // Resolve once per build instead of once per row: _canEdit registers an
+    // InheritedWidget dependency, so calling it inside the row loop created
+    // O(rows) redundant lookups and dependency registrations every frame.
+    final canEdit = _canEdit(context);
     final rows = <DataRow>[];
 
     final entries = provider.entries;
@@ -4431,9 +4458,7 @@ class _LedgerViewState extends State<_LedgerView> {
       final runningRemainingBags = balanceValue.remainingBags;
       final isOpeningBalanceEntry = balanceValue.isOpeningBalanceEntry;
       final rowStyle = isOpeningBalanceEntry
-          ? Theme.of(
-              context,
-            ).textTheme.bodyLarge?.copyWith(fontWeight: FontWeight.w600)
+          ? theme.textTheme.bodyLarge?.copyWith(fontWeight: FontWeight.w600)
           : null;
       final balanceLabel = hasValue
           ? provider.formatBalance(currentBalance)
@@ -4552,13 +4577,13 @@ class _LedgerViewState extends State<_LedgerView> {
           ),
         ),
         DataCell(
-          isOpeningBalanceEntry && _canEdit(context)
+          isOpeningBalanceEntry && canEdit
               ? IconButton(
                   tooltip: 'Clear opening balance',
                   onPressed: () => _clearOpeningBalance(provider),
                   icon: const Icon(Icons.delete_outline),
                 )
-              : _canEdit(context)
+              : canEdit
               ? IconButton(
                   tooltip: 'Entry Options',
                   onPressed: () => _showEntryMenu(context, provider, entry),
@@ -4572,7 +4597,7 @@ class _LedgerViewState extends State<_LedgerView> {
         DataRow(
           color: isOpeningBalanceEntry
               ? WidgetStatePropertyAll<Color?>(
-                  Theme.of(context).colorScheme.surfaceContainerHighest,
+                  colorScheme.surfaceContainerHighest,
                 )
               : null,
           cells: cells,
@@ -6273,3 +6298,4 @@ class _LedgerTransferCustomerDialogState
     );
   }
 }
+
