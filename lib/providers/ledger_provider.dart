@@ -15,7 +15,7 @@ class LedgerProvider extends ChangeNotifier {
 
   final AppDatabase _database;
   bool _isDisposed = false;
-  StreamSubscription<void>? _dbSub;
+  StreamSubscription<DataChange>? _dbSub;
   final Customer _customer;
   String _customerName;
   String _customerAddress;
@@ -33,9 +33,57 @@ class LedgerProvider extends ChangeNotifier {
        _isStockLedger = customer.isStockLedger,
        _useWeight = customer.useWeight,
        _database = database ?? AppDatabase.instance {
-    _dbSub = _database.onDataChanged.listen((_) {
+    _dbSub = _database.onDataChangedDetailed.listen((DataChange change) {
+      if (!_isAffectedBy(change)) {
+        return;
+      }
       _scheduleReload();
     });
+  }
+
+  /// Whether [change] can alter this customer's ledger view.
+  ///
+  /// Writes scoped to another customer are ignored, so opening many ledgers
+  /// in one session no longer makes every cached ledger re-query on each new
+  /// entry. Anything the scope of which is unknown still reloads.
+  bool _isAffectedBy(DataChange change) {
+    final table = change.table;
+    if (table == null) {
+      return true;
+    }
+    if (table == DatabaseHelper.entriesTable ||
+        table == DatabaseHelper.customersTable) {
+      final changedCustomerId = change.customerId;
+      return changedCustomerId == null || changedCustomerId == _customer.id;
+    }
+    if (table == DatabaseHelper.appSettingsTable) {
+      return _isAffectedBySetting(change.settingKey);
+    }
+    // Year and snapshot tables never feed a single customer's ledger view.
+    return false;
+  }
+
+  /// Settings that reach this ledger's data: the active year (opening
+  /// balances are stored per year) and this customer's opening-balance rows.
+  /// Everything else — remembered page number, last selected date, sidebar
+  /// notes, PIN/biometrics, company profile — is never read here.
+  bool _isAffectedBySetting(String? key) {
+    if (key == null || key == 'activeYear') {
+      return true;
+    }
+    if (!key.startsWith('ledgerOpening')) {
+      return false;
+    }
+    // `ledgerOpeningDebit:<year>:<customerId>` and the credit/bags variants.
+    final parts = key.split(':');
+    if (parts.length != 3) {
+      return true;
+    }
+    final changedCustomerId = int.tryParse(parts[2]);
+    if (changedCustomerId == null) {
+      return true;
+    }
+    return changedCustomerId == _customer.id;
   }
 
   List<Entry> _entries = <Entry>[];
@@ -48,6 +96,9 @@ class LedgerProvider extends ChangeNotifier {
   );
   bool _isLoading = false;
   int _loadGeneration = 0;
+  // Data version the entries above were loaded at, used to drop redundant
+  // debounced reloads when an explicit load already covered the change.
+  int _loadedDataVersion = -1;
   String? _errorMessage;
   LedgerDateFilter _activeFilter = LedgerDateFilter.all;
   DateTimeRange? _customRange;
@@ -83,41 +134,49 @@ class LedgerProvider extends ChangeNotifier {
   bool get isLoading => _isLoading;
   String? get errorMessage => _errorMessage;
 
-  double get totalDebit {
-    final entriesSum = _entries.fold<double>(
-      0,
-      (double sum, Entry entry) => sum + entry.debit,
-    );
-    return entriesSum + _openingBalance.debit;
-  }
+  // Roll-ups of [_entries] + [_openingBalance], recomputed only when either
+  // changes. Every rebuild of a ledger screen reads all four totals, so
+  // folding the entry list again on each build made long ledgers increasingly
+  // expensive to repaint.
+  double _totalDebitValue = 0;
+  double _totalCreditValue = 0;
+  double _totalBuyBagsValue = 0;
+  double _totalSellBagsValue = 0;
 
-  double get totalCredit {
-    final entriesSum = _entries.fold<double>(
-      0,
-      (double sum, Entry entry) => sum + entry.credit,
-    );
-    return entriesSum + _openingBalance.credit;
-  }
+  double get totalDebit => _totalDebitValue;
+
+  double get totalCredit => _totalCreditValue;
 
   double get finalBalance => totalDebit - totalCredit;
 
-  double get totalBuyBags {
-    final entriesSum = _entries.fold<double>(
+  double get totalBuyBags => _totalBuyBagsValue;
+
+  double get totalSellBags => _totalSellBagsValue;
+
+  double get finalRemainingBags => totalBuyBags - totalSellBags;
+
+  void _recomputeTotals() {
+    _totalDebitValue = _entries.fold<double>(
+      0,
+      (double sum, Entry entry) => sum + entry.debit,
+    );
+    _totalDebitValue += _openingBalance.debit;
+    _totalCreditValue = _entries.fold<double>(
+      0,
+      (double sum, Entry entry) => sum + entry.credit,
+    );
+    _totalCreditValue += _openingBalance.credit;
+    _totalBuyBagsValue = _entries.fold<double>(
       0,
       (double sum, Entry entry) => sum + (double.tryParse(entry.buyBags) ?? 0),
     );
-    return entriesSum + _openingBalance.buyBags;
-  }
-
-  double get totalSellBags {
-    final entriesSum = _entries.fold<double>(
+    _totalBuyBagsValue += _openingBalance.buyBags;
+    _totalSellBagsValue = _entries.fold<double>(
       0,
       (double sum, Entry entry) => sum + (double.tryParse(entry.sellBags) ?? 0),
     );
-    return entriesSum + _openingBalance.sellBags;
+    _totalSellBagsValue += _openingBalance.sellBags;
   }
-
-  double get finalRemainingBags => totalBuyBags - totalSellBags;
 
   String get activeFilterLabel {
     final range = _resolveActiveRange();
@@ -140,9 +199,16 @@ class LedgerProvider extends ChangeNotifier {
     if (_isDisposed) {
       return;
     }
+    final pendingVersion = _database.dataVersion;
     _reloadDebounce?.cancel();
     _reloadDebounce = Timer(const Duration(milliseconds: 150), () {
       if (!_isDisposed) {
+        // An explicit load (the one that follows every save) already picked
+        // up this database state, so a second full re-query would only
+        // duplicate work and rebuild the screen again.
+        if (_loadedDataVersion >= pendingVersion) {
+          return;
+        }
         loadEntries();
       }
     });
@@ -150,6 +216,7 @@ class LedgerProvider extends ChangeNotifier {
 
   Future<void> loadEntries() async {
     final generation = ++_loadGeneration;
+    final loadedVersion = _database.dataVersion;
     if (_customer.id == null) {
       _errorMessage = 'Customer record is invalid.';
       _notifyListeners();
@@ -196,7 +263,9 @@ class LedgerProvider extends ChangeNotifier {
       _entries = List<Entry>.unmodifiable(loadedEntries);
       _openingBalance =
           openingBalance ?? SnapshotOpeningBalance(debit: 0, credit: 0);
+      _recomputeTotals();
       _rebuildVisibleEntries();
+      _loadedDataVersion = loadedVersion;
       _errorMessage = null;
     } catch (error, stackTrace) {
       debugPrint('LedgerProvider.loadEntries failed: $error');
@@ -286,6 +355,7 @@ class LedgerProvider extends ChangeNotifier {
         buyBags: buyBags,
         sellBags: sellBags,
       );
+      _recomputeTotals();
       _rebuildVisibleEntries();
       _errorMessage = null;
       _setLoading(false);

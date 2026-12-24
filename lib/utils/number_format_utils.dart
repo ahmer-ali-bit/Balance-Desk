@@ -1,15 +1,23 @@
 import 'package:intl/intl.dart';
 
+// Building a NumberFormat parses its pattern and resolves symbol tables, and
+// these helpers run for every amount cell of every table on every rebuild.
+// One instance per shape keeps output identical while removing that per-call
+// cost. Top-level finals are lazily created on first use, and format() does
+// not mutate them when no explicit decimalDigits argument is passed.
+final NumberFormat _wholeAmountFormat = NumberFormat('#,##,##0.##', 'en_IN')
+  ..minimumFractionDigits = 0
+  ..maximumFractionDigits = 0;
+final NumberFormat _fractionAmountFormat = NumberFormat('#,##,##0.##', 'en_IN')
+  ..minimumFractionDigits = 2
+  ..maximumFractionDigits = 2;
+final NumberFormat _bagsFormat = NumberFormat('#,##,##0', 'en_IN');
+
 String formatAmount(double amount) {
   // Indian numbering format: 1,00,000 / 1,00,00,000
-  final formatter = NumberFormat('#,##,##0.##', 'en_IN');
-  if (amount == amount.roundToDouble()) {
-    formatter.minimumFractionDigits = 0;
-    formatter.maximumFractionDigits = 0;
-  } else {
-    formatter.minimumFractionDigits = 2;
-    formatter.maximumFractionDigits = 2;
-  }
+  final formatter = amount == amount.roundToDouble()
+      ? _wholeAmountFormat
+      : _fractionAmountFormat;
   return formatter.format(amount);
 }
 
@@ -25,8 +33,7 @@ String formatBalance(double balance) {
 
 String formatBags(double bags) {
   // Always format bags as integers per user request
-  final formatter = NumberFormat('#,##,##0', 'en_IN');
-  return formatter.format(bags.round());
+  return _bagsFormat.format(bags.round());
 }
 
 String formatBagsString(String bags) {
