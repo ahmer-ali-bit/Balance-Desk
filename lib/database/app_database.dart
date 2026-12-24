@@ -2130,12 +2130,93 @@ class _ChangeReportingDatabase implements Database {
 
   bool _isWatched(String table) => _contentTables.contains(table);
 
-  bool _isMutatingSql(String sql) => RegExp(
+  // Compiled once: every raw read and write goes through this check.
+  static final RegExp _mutatingSqlPattern = RegExp(
     r'^\s*(INSERT|UPDATE|DELETE|REPLACE)\b',
     caseSensitive: false,
-  ).hasMatch(sql);
+  );
 
-  void _report() => AppDatabase.instance.notifyDataChanged();
+  bool _isMutatingSql(String sql) => _mutatingSqlPattern.hasMatch(sql);
+
+  void _report([String? table, int? customerId, String? settingKey]) =>
+      AppDatabase.instance.notifyDataChanged(
+        table: table,
+        customerId: customerId,
+        settingKey: settingKey,
+      );
+
+  /// Customer id a plain `INSERT` certainly touches, or `null` when it cannot
+  /// be narrowed down from the values alone.
+  static int? _insertedCustomerId(String table, Map<String, Object?> values) {
+    if (table == DatabaseHelper.entriesTable) {
+      return _asId(values['customerId']);
+    }
+    if (table == DatabaseHelper.customersTable) {
+      return _asId(values['id']);
+    }
+    return null;
+  }
+
+  /// Customer id a single-row `UPDATE`/`DELETE` certainly touches, or `null`.
+  ///
+  /// Only `customerId = ?` on entries and `id = ?` on customers are safe to
+  /// narrow down; every other predicate keeps the change unscoped so listeners
+  /// conservatively refresh everything they display.
+  static int? _whereCustomerId(
+    String table,
+    String? where,
+    List<Object?>? whereArgs,
+  ) {
+    if (whereArgs == null || whereArgs.isEmpty) {
+      return null;
+    }
+    final predicate = where?.trim().toLowerCase() ?? '';
+    if (table == DatabaseHelper.entriesTable && predicate == 'customerid = ?') {
+      return _asId(whereArgs.first);
+    }
+    if (table == DatabaseHelper.customersTable && predicate == 'id = ?') {
+      return _asId(whereArgs.first);
+    }
+    return null;
+  }
+
+  /// Settings key an `INSERT` writes, or `null`.
+  static String? _insertedSettingKey(
+    String table,
+    Map<String, Object?> values,
+  ) {
+    if (table != DatabaseHelper.appSettingsTable) {
+      return null;
+    }
+    final key = values['settingKey'];
+    return key is String ? key : null;
+  }
+
+  /// Settings key a single-row `UPDATE`/`DELETE` writes, or `null`.
+  static String? _whereSettingKey(
+    String table,
+    String? where,
+    List<Object?>? whereArgs,
+  ) {
+    if (table != DatabaseHelper.appSettingsTable ||
+        whereArgs == null ||
+        whereArgs.isEmpty) {
+      return null;
+    }
+    final predicate = where?.trim().toLowerCase() ?? '';
+    if (predicate != 'settingkey = ?') {
+      return null;
+    }
+    final key = whereArgs.first;
+    return key is String ? key : null;
+  }
+
+  static int? _asId(Object? value) {
+    if (value is int) {
+      return value;
+    }
+    return int.tryParse('${value ?? ''}');
+  }
 
   @override
   String get path => _inner.path;
@@ -2248,7 +2329,13 @@ class _ChangeReportingDatabase implements Database {
         conflictAlgorithm: conflictAlgorithm,
       );
     } finally {
-      if (_isWatched(table)) _report();
+      if (_isWatched(table)) {
+        _report(
+          table,
+          _insertedCustomerId(table, values),
+          _insertedSettingKey(table, values),
+        );
+      }
     }
   }
 
@@ -2270,7 +2357,13 @@ class _ChangeReportingDatabase implements Database {
         conflictAlgorithm: conflictAlgorithm,
       );
     } finally {
-      if (_isWatched(table)) _report();
+      if (_isWatched(table)) {
+        _report(
+          table,
+          _whereCustomerId(table, where, whereArgs),
+          _whereSettingKey(table, where, whereArgs),
+        );
+      }
     }
   }
 
@@ -2284,7 +2377,13 @@ class _ChangeReportingDatabase implements Database {
     try {
       return await _inner.delete(table, where: where, whereArgs: whereArgs);
     } finally {
-      if (_isWatched(table)) _report();
+      if (_isWatched(table)) {
+        _report(
+          table,
+          _whereCustomerId(table, where, whereArgs),
+          _whereSettingKey(table, where, whereArgs),
+        );
+      }
     }
   }
 
@@ -2369,6 +2468,26 @@ class _ChangeReportingDatabase implements Database {
   }
 }
 
+/// Describes the slice of data a database write touched.
+///
+/// A `null` [table] or [customerId] means the scope could not be narrowed
+/// down from the statement, so listeners must treat it as a change to
+/// everything they display. Scoped events let idle screens (and ledgers of
+/// other customers) skip work they do not need.
+class DataChange {
+  const DataChange({this.table, this.customerId, this.settingKey});
+
+  /// Written table, or `null` when unknown (raw SQL, transactions, sync).
+  final String? table;
+
+  /// Customer the write certainly belongs to, or `null` when unknown.
+  final int? customerId;
+
+  /// Settings key written, when the table is `app_settings` and the key was
+  /// part of the statement; `null` otherwise.
+  final String? settingKey;
+}
+
 class AppDatabase {
   AppDatabase._();
 
@@ -2376,12 +2495,33 @@ class AppDatabase {
 
   final DatabaseHelper _helper = DatabaseHelper.instance;
 
-  final StreamController<void> _dataChangedController =
-      StreamController<void>.broadcast();
-  Stream<void> get onDataChanged => _dataChangedController.stream;
+  final StreamController<DataChange> _dataChangeController =
+      StreamController<DataChange>.broadcast();
 
-  void notifyDataChanged() {
-    _dataChangedController.add(null);
+  int _dataVersion = 0;
+
+  /// Monotonic counter of applied writes.
+  ///
+  /// Screens compare it against the value they last loaded from so they can
+  /// skip a redundant reload when nothing changed in the meantime.
+  int get dataVersion => _dataVersion;
+
+  /// Fires for every write, without scope information.
+  Stream<void> get onDataChanged =>
+      _dataChangeController.stream.map<void>((DataChange _) {});
+
+  /// Fires for every write together with the slice of data it touched.
+  Stream<DataChange> get onDataChangedDetailed => _dataChangeController.stream;
+
+  void notifyDataChanged({
+    String? table,
+    int? customerId,
+    String? settingKey,
+  }) {
+    _dataVersion++;
+    _dataChangeController.add(
+      DataChange(table: table, customerId: customerId, settingKey: settingKey),
+    );
   }
 
   int get activeYear => _helper.activeYear;

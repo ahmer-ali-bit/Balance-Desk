@@ -17,6 +17,7 @@ import '../utils/number_format_utils.dart';
 import '../utils/platform_helper.dart';
 import '../widgets/export_delivery_dialog.dart';
 import '../widgets/mobile/mobile_premium.dart';
+import '../widgets/shell_tab_scope.dart';
 import '../widgets/timeline/timeline_cards.dart';
 import 'ledger_screen.dart';
 
@@ -67,6 +68,9 @@ class _SnapshotEntriesScreenState extends State<SnapshotEntriesScreen> {
   Timer? _reloadDebounce;
   StreamSubscription<void>? _dataSubscription;
   int _timelineLoadGeneration = 0;
+  ShellTabScope? _shellTabScope;
+  bool _isTabActive = true;
+  bool _reloadWhenTabActive = false;
 
   SummarySnapshot? get _latestSnapshot =>
       _snapshots.isEmpty ? null : _snapshots.last;
@@ -139,6 +143,12 @@ class _SnapshotEntriesScreenState extends State<SnapshotEntriesScreen> {
     _loadTimeline();
     _dataSubscription = _database.onDataChanged.listen((_) {
       if (_isSavingSnapshot) return;
+      if (!_isTabActive) {
+        // This tab is cached but hidden: rebuilding it on every write wastes
+        // frames the visible screen needs. Catch up when it is shown again.
+        _reloadWhenTabActive = true;
+        return;
+      }
       _reloadDebounce?.cancel();
       _reloadDebounce = Timer(const Duration(milliseconds: 250), () {
         if (mounted && !_isSavingSnapshot) _loadTimeline();
@@ -147,7 +157,40 @@ class _SnapshotEntriesScreenState extends State<SnapshotEntriesScreen> {
   }
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final scope = ShellTabScope.maybeOf(context);
+    if (scope == null || identical(scope, _shellTabScope)) {
+      return;
+    }
+    _shellTabScope?.activeIndex.removeListener(_handleActiveTabChanged);
+    _shellTabScope = scope;
+    _isTabActive = scope.isActive;
+    scope.activeIndex.addListener(_handleActiveTabChanged);
+  }
+
+  void _handleActiveTabChanged() {
+    if (!mounted) {
+      return;
+    }
+    final scope = _shellTabScope;
+    if (scope == null) {
+      return;
+    }
+    final active = scope.isActive;
+    if (active == _isTabActive) {
+      return;
+    }
+    _isTabActive = active;
+    if (active && _reloadWhenTabActive && !_isSavingSnapshot) {
+      _reloadWhenTabActive = false;
+      _loadTimeline();
+    }
+  }
+
+  @override
   void dispose() {
+    _shellTabScope?.activeIndex.removeListener(_handleActiveTabChanged);
     _dataSubscription?.cancel();
     _reloadDebounce?.cancel();
     _entryTableVerticalController.dispose();

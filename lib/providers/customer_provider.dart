@@ -7,12 +7,19 @@ import '../models/customer.dart';
 class CustomerProvider extends ChangeNotifier {
   final AppDatabase _database;
   bool _isDisposed = false;
-  StreamSubscription<void>? _dbSub;
+  StreamSubscription<DataChange>? _dbSub;
 
   CustomerProvider({
     AppDatabase? database,
   }) : _database = database ?? AppDatabase.instance {
-    _dbSub = _database.onDataChanged.listen((_) {
+    _dbSub = _database.onDataChangedDetailed.listen((DataChange change) {
+      // Entry writes never change the customer directory itself; skipping
+      // them here keeps the list (and every shell widget watching it) from
+      // rebuilding on each ledger entry the user types.
+      if (change.table != null &&
+          change.table != DatabaseHelper.customersTable) {
+        return;
+      }
       _scheduleReload();
     });
   }
@@ -28,6 +35,9 @@ class CustomerProvider extends ChangeNotifier {
   bool _isLoading = false;
   String? _errorMessage;
   String _searchQuery = '';
+  // Data version the directory above was loaded at, used to drop redundant
+  // debounced reloads when the explicit load already covered the change.
+  int _loadedDataVersion = -1;
 
   List<Customer> get customers =>
       _customersView ??= List<Customer>.unmodifiable(_customers);
@@ -61,11 +71,17 @@ class CustomerProvider extends ChangeNotifier {
     if (_isDisposed) {
       return;
     }
+    final pendingVersion = _database.dataVersion;
     _reloadDebounce?.cancel();
     _reloadDebounce = Timer(const Duration(milliseconds: 150), () {
-      if (!_isDisposed) {
-        loadCustomers();
+      if (_isDisposed) {
+        return;
       }
+      // An explicit load already picked up this database state.
+      if (_loadedDataVersion >= pendingVersion) {
+        return;
+      }
+      loadCustomers();
     });
   }
 
@@ -220,9 +236,13 @@ class CustomerProvider extends ChangeNotifier {
     _notifyListeners();
   }
 
+  // Compiled once: the filter runs for every customer on each search
+  // keystroke, so rebuilding the pattern per row added up quickly.
+  static final RegExp _nameSplitPattern = RegExp(r'\s+');
+
   bool _matchesStartingLetters(Customer customer, String query) {
     final normalizedName = customer.name.trim().toLowerCase();
-    final parts = normalizedName.split(RegExp(r'\s+'));
+    final parts = normalizedName.split(_nameSplitPattern);
 
     return normalizedName.startsWith(query) ||
         parts.any((String part) => part.startsWith(query));
@@ -230,6 +250,7 @@ class CustomerProvider extends ChangeNotifier {
 
   Future<void> _refreshCustomers({int? generation}) async {
     final activeGeneration = generation ?? ++_loadGeneration;
+    final loadedVersion = _database.dataVersion;
     final rows = await _database.getCustomers();
     if (activeGeneration != _loadGeneration) return;
 
@@ -251,6 +272,7 @@ class CustomerProvider extends ChangeNotifier {
     _customersView = null;
     _filteredCache = null;
     _customersVersion++;
+    _loadedDataVersion = loadedVersion;
     if (generation == null) _setLoading(false);
   }
 

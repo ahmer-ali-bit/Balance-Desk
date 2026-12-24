@@ -6,12 +6,20 @@ import '../database/app_database.dart';
 class LedgerYearProvider extends ChangeNotifier {
   final AppDatabase _database;
   bool _isDisposed = false;
-  StreamSubscription<void>? _dbSub;
+  StreamSubscription<DataChange>? _dbSub;
 
   LedgerYearProvider({
     AppDatabase? database,
   }) : _database = database ?? AppDatabase.instance {
-    _dbSub = _database.onDataChanged.listen((_) {
+    _dbSub = _database.onDataChangedDetailed.listen((DataChange change) {
+      // Years only ever change through the ledger-years table (every year
+      // mutation also reloads explicitly). Entry, customer, snapshot and
+      // settings writes must not rebuild every shell widget watching this
+      // provider on each save.
+      final table = change.table;
+      if (table != null && table != DatabaseHelper.ledgerYearsTable) {
+        return;
+      }
       _scheduleReload();
     });
   }
@@ -22,6 +30,9 @@ class LedgerYearProvider extends ChangeNotifier {
   int _activeYear = DateTime.now().year;
   bool _isLoading = false;
   String? _errorMessage;
+  // Data version the years above were loaded at, used to drop redundant
+  // debounced reloads when the explicit load already covered the change.
+  int _loadedDataVersion = -1;
 
   List<int> get years =>
       _yearsView ??= List<int>.unmodifiable(_years);
@@ -33,15 +44,22 @@ class LedgerYearProvider extends ChangeNotifier {
     if (_isDisposed) {
       return;
     }
+    final pendingVersion = _database.dataVersion;
     _reloadDebounce?.cancel();
     _reloadDebounce = Timer(const Duration(milliseconds: 150), () {
-      if (!_isDisposed) {
-        loadYears();
+      if (_isDisposed) {
+        return;
       }
+      // An explicit load already picked up this database state.
+      if (_loadedDataVersion >= pendingVersion) {
+        return;
+      }
+      loadYears();
     });
   }
 
   Future<void> loadYears() async {
+    final loadedVersion = _database.dataVersion;
     _setLoading(true);
 
     try {
@@ -54,6 +72,7 @@ class LedgerYearProvider extends ChangeNotifier {
                 ..sort((int a, int b) => b.compareTo(a)),
             );
       _yearsView = null;
+      _loadedDataVersion = loadedVersion;
       _errorMessage = null;
     } catch (_) {
       _errorMessage = 'Unable to load years.';

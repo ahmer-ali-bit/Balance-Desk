@@ -21,6 +21,7 @@ import '../services/manual_update_service.dart';
 import '../utils/platform_helper.dart';
 import '../widgets/app_pin_dialogs.dart';
 import '../widgets/app_shell_chrome.dart';
+import '../widgets/shell_tab_scope.dart';
 import 'customer_list_screen.dart';
 import 'linked_devices_screen.dart';
 import 'snapshot_entries_screen.dart';
@@ -43,6 +44,9 @@ class _AppShellScreenState extends State<AppShellScreen> {
   final CompanyProfileService _companyProfileService = CompanyProfileService();
   final ManualUpdateService _manualUpdateService = ManualUpdateService.instance;
   int _selectedIndex = 0;
+  // Mirrors [_selectedIndex] as a listenable so cached pages can observe tab
+  // visibility without rebuilding on every selection change.
+  final ShellTabIndex _activeTabIndex = ShellTabIndex();
   int _reloadRevision = 0;
   List<Widget?> _pageCache = <Widget?>[];
   String? _pageCacheSignature;
@@ -125,6 +129,7 @@ class _AppShellScreenState extends State<AppShellScreen> {
     await _loadSidebarNotes();
 
     if (!mounted) return;
+    _activeTabIndex.setValue(0);
     setState(() {
       _selectedIndex = 0;
       _reloadRevision++;
@@ -800,7 +805,13 @@ class _AppShellScreenState extends State<AppShellScreen> {
       if (_pageCache[index] == null && index == _selectedIndex) {
         _pageCache[index] = KeyedSubtree(
           key: ValueKey<String>('$index-$signature'),
-          child: _destinations[index].child,
+          // The scope lets a cached page tell whether its tab is the one on
+          // screen, so it can defer reloads instead of rebuilding hidden.
+          child: ShellTabScope(
+            index: index,
+            activeIndex: _activeTabIndex,
+            child: _destinations[index].child,
+          ),
         );
       }
       return _pageCache[index] ?? const SizedBox.shrink();
@@ -814,6 +825,7 @@ class _AppShellScreenState extends State<AppShellScreen> {
       return;
     }
 
+    _activeTabIndex.setValue(index);
     setState(() {
       _selectedIndex = index;
     });

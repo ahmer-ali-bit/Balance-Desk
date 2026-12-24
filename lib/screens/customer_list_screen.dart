@@ -31,26 +31,34 @@ class _CustomerListScreenState extends State<CustomerListScreen> {
   // small; users can reveal more rows on demand.
   static const int _customerPageSize = 40;
   int _visibleCustomerCount = _customerPageSize;
+  // Data version the page numbers above were loaded at; lets the cheap
+  // re-check after returning from a ledger skip the query entirely when
+  // nothing was written in between.
+  int _pageNosVersion = -1;
 
   Future<void> _loadPageNos() async {
+    final version = _database.dataVersion;
+    if (_pageNosVersion >= version) {
+      return;
+    }
     try {
-      final rows = await _database.getCustomerEntryTotalsSince();
+      // Page numbers only: the totals query this used to call also aggregates
+      // debit/credit/bags for every customer, which is far more work than the
+      // "Ledger Page" column needs.
+      final rows = await _database.getCustomerLedgerPageNumbers();
       final map = <int, String>{};
-      for (final row in rows) {
-        final id = row['customerId'] as int?;
-        if (id == null) {
-          continue;
+      rows.forEach((int id, String pageNo) {
+        final trimmed = pageNo.trim();
+        if (trimmed.isNotEmpty) {
+          map[id] = trimmed;
         }
-        final pageNo = (row['latestPageNo'] as String?)?.trim() ?? '';
-        if (pageNo.isNotEmpty) {
-          map[id] = pageNo;
-        }
-      }
-      if (!mounted) {
+      });
+      if (!mounted || version < _pageNosVersion) {
         return;
       }
       setState(() {
         _pageNoByCustomer = map;
+        _pageNosVersion = version;
       });
     } catch (_) {
       // Keep whatever was loaded before; the list stays usable without it.

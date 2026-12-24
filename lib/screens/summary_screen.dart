@@ -14,6 +14,7 @@ import '../utils/platform_helper.dart';
 import '../widgets/mobile/mobile_premium.dart';
 import '../widgets/customer_search_field.dart';
 import '../widgets/export_delivery_dialog.dart';
+import '../widgets/shell_tab_scope.dart';
 import '../widgets/summary_stat_card.dart';
 import '../providers/customer_provider.dart';
 import '../providers/linked_devices_provider.dart';
@@ -50,12 +51,21 @@ class _SummaryScreenState extends State<SummaryScreen> {
   StreamSubscription<void>? _dataSubscription;
   Timer? _reloadDebounce;
   int _summaryLoadGeneration = 0;
+  ShellTabScope? _shellTabScope;
+  bool _isTabActive = true;
+  bool _reloadWhenTabActive = false;
 
   @override
   void initState() {
     super.initState();
     _loadSummary();
     _dataSubscription = _database.onDataChanged.listen((_) {
+      if (!_isTabActive) {
+        // This tab is cached but hidden: rebuilding it on every write wastes
+        // frames the visible screen needs. Catch up when it is shown again.
+        _reloadWhenTabActive = true;
+        return;
+      }
       _reloadDebounce?.cancel();
       _reloadDebounce = Timer(const Duration(milliseconds: 250), () {
         if (mounted) _loadSummary();
@@ -64,7 +74,40 @@ class _SummaryScreenState extends State<SummaryScreen> {
   }
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final scope = ShellTabScope.maybeOf(context);
+    if (scope == null || identical(scope, _shellTabScope)) {
+      return;
+    }
+    _shellTabScope?.activeIndex.removeListener(_handleActiveTabChanged);
+    _shellTabScope = scope;
+    _isTabActive = scope.isActive;
+    scope.activeIndex.addListener(_handleActiveTabChanged);
+  }
+
+  void _handleActiveTabChanged() {
+    if (!mounted) {
+      return;
+    }
+    final scope = _shellTabScope;
+    if (scope == null) {
+      return;
+    }
+    final active = scope.isActive;
+    if (active == _isTabActive) {
+      return;
+    }
+    _isTabActive = active;
+    if (active && _reloadWhenTabActive) {
+      _reloadWhenTabActive = false;
+      _loadSummary();
+    }
+  }
+
+  @override
   void dispose() {
+    _shellTabScope?.activeIndex.removeListener(_handleActiveTabChanged);
     _dataSubscription?.cancel();
     _reloadDebounce?.cancel();
     _tableVerticalController.dispose();
